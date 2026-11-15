@@ -155,8 +155,15 @@ def main():
         client.refresh();print(json.dumps({'sessionUpdated':True}));return 0
     from export import export
     selected = {int(v.strip()) for v in args.types.split(',')} if args.types else None
-    result = export(client, args.output, args.days, selected, args.max_pages)
+    result = export(client, args.output, args.days, selected, args.max_pages,
+                    progress=lambda message: print(message, file=sys.stderr, flush=True))
+    message = '导出文件已生成，部分范围未覆盖；可继续生成大屏，详见 manifest.json。'
+    if result['stoppedOnAuthOrRateLimit']:
+        message = '读取因认证或限流停止，已保存取得的数据；可生成大屏，详见 manifest.json。'
+    elif result['issues']:
+        message = '导出文件已生成，部分请求失败或范围未覆盖；可生成大屏，详见 manifest.json。'
     print(json.dumps({'status':result['status'],'endpointCounts':result['endpointCounts'],
+                      'message':message,'manifest':str(args.output/'manifest.json'),
                       'archive':str(args.output/'huawei-health-data.zip')}, ensure_ascii=False))
     return 0 if result['status']=='complete' else 2
 

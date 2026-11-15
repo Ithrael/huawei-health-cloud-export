@@ -1,7 +1,7 @@
 // Full-data views: semantic field charts plus a lazy, paginated archive browser.
 const catalog = data.catalog || [];
 const metricGroups = data.metricGroups || [];
-const groupPrefs = new Map();
+const groupPrefs = new Map(Object.entries(preferences.groups || {}));
 const categoryColors = {'活动与运动':'#ff783e','心率与状态':'#ff6875','睡眠与作息':'#bb9df7','目标与成就':'#8edb66','原始序列':'#359fff'};
 const archiveState = {file:null,artifact:null,collection:'records',page:0,category:'全部',loadTicket:0};
 const fileCache = new Map();
@@ -11,11 +11,6 @@ function summaryMarkup(metrics=false){
   if(metrics)return [[metricGroups.length,'个健康主题'],[metricGroups.reduce((n,g)=>n+g.fields.length,0),'个可切换字段'],[datasets.filter(x=>x.recordCount||x.undatedCount).length,'个有记录的类型']].map(([v,label])=>`<div><strong>${fmt(v)}</strong><span>${label}</span></div>`).join('')+`<p>${esc(data.rangeStart.slice(0,10))} — ${esc(data.rangeEnd.slice(0,10))}<br>完整快照 · 不同来源分别查看</p>`;
   return [[catalog.length,'份完整 JSON 档案'],[datasets.length,'个数据集'],[datasets.filter(x=>x.recordCount||x.undatedCount).length,'个有记录的数据集'],[catalog.filter(x=>x.kind==='interfaces').length,'份接口结果']].map(([v,label])=>`<div><strong>${fmt(v)}</strong><span>${label}</span></div>`).join('')+`<p>所有文件均已内嵌，可离线查看。数据集与接口结果可能重复，不合并计算。</p>`;
 }
-function setView(view,updateHash=true){
-  state.view=['overview','metrics','archive'].includes(view)?view:'overview';
-  document.body.dataset.view=state.view;
-  for(const v of ['overview','metrics','archive'])$('view-'+v).hidden=v!==state.view;
-
 function jumpToMetric(name){
   const demoNames={HEART_RATE:'heartRate',HEART_RATE_VARIABILITY:'hrv',SLEEP_DETAILS:'sleepScore',STRESS:'stress'};
   const group=metricGroups.find(g=>g.id.endsWith(':'+name))||metricGroups.find(g=>g.id==='demo:'+demoNames[name]);
@@ -27,7 +22,11 @@ function jumpToMetric(name){
 }
 document.querySelectorAll('[data-jump-name]').forEach(button=>button.addEventListener('click',()=>jumpToMetric(button.dataset.jumpName)));
 
-document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('selected',b.dataset.view===state.view);b.setAttribute('aria-pressed',String(b.dataset.view===state.view));});
+function setView(view,updateHash=true){
+  state.view=['overview','metrics','archive'].includes(view)?view:'overview';
+  document.body.dataset.view=state.view;
+  for(const v of ['overview','metrics','archive'])$('view-'+v).hidden=v!==state.view;
+  document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('selected',b.dataset.view===state.view);b.setAttribute('aria-pressed',String(b.dataset.view===state.view));});
   set('page-title',{overview:'我的运动健康',metrics:'全部健康指标',archive:'健康数据档案'}[state.view]);
   if(updateHash)history.replaceState(null,'','#'+({overview:'overview',metrics:'all-metrics',archive:'data-archive'}[state.view]));
   if(state.view==='metrics')renderAllMetrics();
@@ -73,7 +72,7 @@ function renderAllMetrics(){
   }).join('')||empty('这个分类没有返回记录。全部类型及读取状态可在数据档案中查看。');
   $('all-metric-grid').querySelectorAll('[data-group]').forEach(card=>{
     const id=card.dataset.group;
-    for(const [selector,key] of [['[data-group-field]','field'],['[data-group-source]','source']])card.querySelector(selector)?.addEventListener('change',e=>{groupPrefs.get(id)[key]=e.target.value;renderAllMetrics();[...document.querySelectorAll('[data-group]')].find(c=>c.dataset.group===id)?.querySelector(selector)?.focus({preventScroll:true});});
+    for(const [selector,key] of [['[data-group-field]','field'],['[data-group-source]','source']])card.querySelector(selector)?.addEventListener('change',e=>{groupPrefs.get(id)[key]=e.target.value;savePreferences();renderAllMetrics();[...document.querySelectorAll('[data-group]')].find(c=>c.dataset.group===id)?.querySelector(selector)?.focus({preventScroll:true});});
   });
   $('all-metric-grid').querySelectorAll('[data-open-file]').forEach(button=>button.addEventListener('click',()=>{setView('archive');openArtifact(button.dataset.openFile);}));
   $('all-metric-grid').querySelectorAll('.full-reading strong').forEach(el=>{el.title=el.textContent;el.classList.toggle('long-value',el.textContent.length>9);});

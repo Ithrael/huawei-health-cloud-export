@@ -1,4 +1,5 @@
 import datetime as dt
+import io
 import json
 from pathlib import Path
 import sys
@@ -14,6 +15,8 @@ import export as e
 
 class ExportTests(unittest.TestCase):
     def setUp(self):
+        network=patch('socket.socket',side_effect=AssertionError('Offline only'))
+        network.start();self.addCleanup(network.stop)
         self.tmp=tempfile.TemporaryDirectory()
         self.root=Path(self.tmp.name)
         self.start=dt.datetime(2026,11,4,tzinfo=h.ZONE)
@@ -128,7 +131,12 @@ class ExportTests(unittest.TestCase):
                         'sportBasicInfo':{'steps':100,'distance':70,'calorie':123400}}]}
                 return {'resultCode':0,'currentVersion':self.em,'data':{}}
         client=FakeClient();out=self.root/'export'
-        manifest=e.export(client,out,10,{500044},3,self.end)
+        progress=[]
+        manifest=e.export(client,out,10,{500044},3,self.end,progress.append)
+        self.assertIn('会话',progress[0])
+        self.assertEqual(sum(line.startswith('正在读取第') for line in progress),len(client.calls))
+        self.assertIn('ZIP 已生成',progress[-1])
+        self.assertNotIn('FAKE_TOKEN',str(progress))
         self.assertEqual(manifest['status'],'partial')
         self.assertEqual(len(list((out/'interfaces').glob('*.json'))),26)
         self.assertTrue(all(p in h.READ_PATHS for p,_ in client.calls))
@@ -156,11 +164,31 @@ class ExportTests(unittest.TestCase):
                 client.count+=1
                 raise h.HealthError('HTTP 429 at /dataQuery/common/getSyncVersions')
         client=Limited();out=self.root/'limited'
-        result=e.export(client,out,10,{500044},2,self.end)
+        progress=[]
+        result=e.export(client,out,10,{500044},2,self.end,progress.append)
+        self.assertEqual(sum(line.startswith('正在读取第') for line in progress),1)
         self.assertEqual(client.count,1)
         self.assertTrue(result['stoppedOnAuthOrRateLimit'])
         self.assertTrue((out/'manifest.json').exists())
         self.assertTrue((out/'huawei-health-data.zip').exists())
+
+    @patch('export.time.sleep',lambda _:None)
+    def test_cli_keeps_progress_separate_from_partial_result_json(self):
+        class EmptyCloud:
+            def ready(client):pass
+            def query(client,*_):return {'resultCode':0,'currentVersion':0,'data':{}}
+        output=self.root/'cli'
+        with patch.object(sys,'argv',['health.py','export','--output',str(output),'--types','500044','--days','1']), \
+             patch.object(h,'Client',return_value=EmptyCloud()), \
+             patch.object(sys,'stdout',new_callable=io.StringIO) as stdout, \
+             patch.object(sys,'stderr',new_callable=io.StringIO) as stderr:
+            self.assertEqual(h.main(),2)
+            summary=json.loads(stdout.getvalue())
+            self.assertEqual(summary['status'],'partial')
+            self.assertIn('可继续生成大屏',summary['message'])
+            self.assertTrue(Path(summary['manifest']).is_file())
+            self.assertIn('正在读取第 1 次请求',stderr.getvalue())
+            self.assertIn('正在打包',stderr.getvalue())
 
 
 if __name__=='__main__':unittest.main()

@@ -19,6 +19,33 @@ Check the result and provide the HTML file's absolute path. Open a preview if br
 
 For existing data, give the agent your export directory and request a dashboard. Only an explicit request for fresh cloud data should start the workflow in `SKILL.md` and the [login instructions](references/browser-login.md), including your own login and any required SMS verification. The agent must wait for you to provide a requested code. On completion, report absolute artifact paths; for actual exports, also report the coverage status from `manifest.json`. Identify simulated output as demo data.
 
+## Workflow
+
+```mermaid
+flowchart TD
+    A[User request] --> B[Check Python and required tools]
+    B --> C{Dependencies available?}
+    C -->|Yes| D{Task}
+    C -->|No| E[Install missing dependencies and verify]
+    E --> D
+    D -->|Demo| F[Generate fictional data]
+    D -->|Existing export| G[Read local manifest and JSON]
+    D -->|Fresh cloud data| H[Playwright opens official Huawei login]
+    H --> I[Sign in with own account]
+    I --> J{Verification required?}
+    J -->|Yes| K[Request one code and wait for user]
+    K --> L[Validate authorization and privately save session]
+    J -->|No| L
+    L --> M[Python read-only export with 7-day windows and version pagination]
+    M --> N[Save JSON, mappings, coverage report and ZIP]
+    N --> G
+    F --> O[Generate standalone offline HTML]
+    G --> O
+    O --> P[Overview → All metrics → Data archive]
+```
+
+The agent reuses working dependencies and automatically installs only missing ones, following [environment setup](references/environment-setup.md). Demo and existing-export modes need Python only; fresh cloud exports also need Playwright. Environment setup does not log in or send SMS. The dashboard is a snapshot; updating it requires another export and generation.
+
 ## Dashboard preview
 
 These are actual screenshots of the built-in `--demo` mode, using fictional data rather than personal health records. The dashboard UI is currently in Chinese.
@@ -61,11 +88,15 @@ Every mode needs the complete repository, local file access, and Python 3.10+ ex
 | Fresh cloud export | Tools that retain a Playwright `page`, run the browser helper, handle authentication results in memory, and import tokens through private stdin | Connects to Huawei's official login and health endpoints; waits for your verification code when required |
 | Ongoing renewal (only when requested) | A confirmed session belonging to you; a system that supports `fcntl` | Calls normal refresh and account-context endpoints without automatically logging in again |
 
-The workflow has been verified in the macOS Codex / Playwright tool environment. `functions`, `store/load`, and `tools.*` in the login instructions are examples for that environment. Other agents must map them to equivalent capabilities and actual tool names; compatibility has not been tested individually. If login or private transfer capabilities are missing, report the blocked step and wait for it to be resolved rather than changing the requested task.
+The workflow has been verified in the macOS Codex / Playwright tool environment. `functions`, `store/load`, and `tools.*` in the login instructions are examples for that environment. Other agents must map them to equivalent capabilities and actual tool names; compatibility has not been tested individually. Check and prepare dependencies first; if permissions, network access, or private transfer capabilities still block execution, report the specific step.
+
+Without connected Playwright tools, `scripts/browser_local.py` provides a persistent local entry point using Node.js Playwright and the same login helper, with hidden command input and direct private session import. Reuse installed dependencies; install missing ones automatically. Report specific permission or network blockers. Installing the Python Playwright package alone does not run the JavaScript helper.
 
 Shell examples below use macOS / Linux POSIX shell syntax; `open` is a macOS command. The renewal script depends on `fcntl` and cannot run in native Windows Python. Other workflows have not been verified on native Windows. Viewing the dashboard requires a browser with `DecompressionStream`; generating the HTML does not require browser tooling.
 
 ## Use the skill (★ Recommended)
+
+The agent checks Python 3.10+ and, for fresh cloud exports, Playwright before running. It reuses existing tools and installs missing dependencies as described in [environment setup](references/environment-setup.md). Python scripts use the standard library only.
 
 The root [SKILL.md](SKILL.md) is the execution entry point. Keep it together with `scripts/`, `references/`, and `assets/`. If you do not already have the repository, run this in your chosen code directory:
 
@@ -123,6 +154,8 @@ python3 -m unittest discover -s "$HH_SKILL_DIR/tests"
 ```
 
 An export may take several minutes, depending on the selected types, data volume, and pagination. Use a fresh output directory for each run; do not mix accounts. Network exports use normal API requests to read your own data. Creating the skill or running offline tests does not log in or send SMS messages.
+
+Live progress goes to stderr: session validation, numbered requests and outcomes, normalization, and ZIP packaging. Stdout remains the final JSON summary, with a human-readable message explaining that files were generated with partial coverage and can be used for a dashboard. Authentication/rate-limit stops and request failures are called out separately. Exit code 2 retains its partial-coverage meaning.
 
 ## Observe session renewal
 
@@ -198,7 +231,7 @@ Use the top navigation on desktop or the bottom pill navigation on mobile to swi
 | Switch views | Use **Health overview** (健康总览), **All metrics** (全部指标), or **Data archive** (数据档案) in the top navigation on desktop or bottom navigation on mobile. |
 | Select a day or trend range | Use the date picker or left/right arrows to change the day. Select **Last 7 days / Last 30 days** (近 7 天 / 近 30 天) to change the trend window. |
 | Explore activity trends | Select **Steps / Calories / Distance** (步数 / 热量 / 距离) in the trend card. Click a bar to select that day. |
-| Set activity goals | Click **Adjust goals** (调整目标) in the daily activity card, enter steps, calories, and distance, then save. Goals affect the current page and reset on reload. |
+| Set activity goals | Click **Adjust goals** (调整目标) in the daily activity card, enter steps, calories, and distance, then save. Goals affect the view only and are saved in this browser across reloads. |
 | Select metrics and sources | In All metrics, choose a category and use each card's field and source selectors. Choose **All exported dates** (全部导出日期) or the selected 7/30-day window. Overview sources can be selected in **Data and sources** (数据与来源). |
 | Inspect complete records | Click **View all records and fields** (查看全部记录与字段) on a metric card, or select a file in Data archive. Filter by file category, status, record source, date, or field values. |
 | Expand unknown fields and special records | Expand a record's fields in the archive. The collection selector also offers any undated records, deletion markers, and requests/responses present in that file, plus **Complete file and all fields** (完整文件与所有字段). |
@@ -207,7 +240,7 @@ Use the top navigation on desktop or the bottom pill navigation on mobile to swi
 
 Archive files are embedded individually with gzip compression and decompressed on demand in the browser, which must support `DecompressionStream`. Dense charts explicitly label the number of sampled points; the complete records are not truncated. Display copies hide authentication fields and convert large integers to strings to preserve precision. The original export files on disk are not modified. Unknown units, enumerations, and binary payloads are not interpreted as health measurements.
 
-Simulated pages always identify their data as fictional. Pages generated from real exports retain coverage limitations, leave missing values empty, and keep data from different devices separate. Only recognized fields are rendered as measurements: undecoded sleep details and summaries with unconfirmed units are not used to infer durations. Goals apply only to the current page and reset to their defaults on reload. HTML generated from real records contains health data and should be kept alongside JSON files in your personal data workspace; the repository's `exports/` directory is also Git-ignored. Generated files are not uploaded automatically or added automatically to the existing data ZIP.
+Simulated pages always identify their data as fictional. Pages generated from real exports retain coverage limitations, leave missing values empty, and keep data from different devices separate. Only recognized fields are rendered as measurements: undecoded sleep details and summaries with unconfirmed units are not used to infer durations. Goals and overview/metric source and field selections are saved per HTML path in this browser across reloads. Moving the file or switching browsers may require setting them again. If browser storage is unavailable, settings apply only to the current page and a notice is shown. Only view preferences are stored. HTML generated from real records contains health data and should be kept alongside JSON files in your personal data workspace; the repository's `exports/` directory is also Git-ignored. Generated files are not uploaded automatically or added automatically to the existing data ZIP.
 
 For request parameter differences, failure cases, authentication schemes, and code locations, see the [interface notes](references/interfaces.md), [API catalog](references/api-catalog.json), and [type mappings](references/type-mapping.json). Regions outside mainland China have not been verified. When updating the supported app version, update provenance and verification records as well as request headers.
 

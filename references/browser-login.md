@@ -2,6 +2,8 @@
 
 本流程依赖可保持 Playwright `page` 对象的浏览器工具。先发现实际工具名；下面用本环境的 `mcp__playwright__browser_run_code_unsafe` 举例。不要假设 `globalThis` 能跨调用保存状态，helper 将状态保存在当前 `page` 上。
 
+先按 [环境准备](environment-setup.md) 检测并补齐依赖。已有可用工具无需安装；没有浏览器工具时使用 `scripts/browser_local.py`，其动作与下文 helper 一致，并用隐藏 stdin 的 `import-session` 动作直接保存会话。下文的工具包装器只用于工具模式，本地入口无需复制包装器。
+
 下文的 `functions`、`store/load`、`tools.*` 和工具结果格式是已验证环境的适配示例，不是所有 Agent 都提供的固定 API。迁移时需找到等价的持久页面、浏览器代码执行、内存处理及私密 stdin 能力，并按实际返回结构调整包装器。缺少这些能力时报告具体阻塞，不把密码或令牌改放进 shell 参数或文件；其他 Agent 的登录流程尚未逐一验证。
 
 ## 加载与调用 helper

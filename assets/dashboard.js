@@ -4,6 +4,18 @@ const $ = id => document.getElementById(id);
 const colors = {steps:'#ff783e',calorie:'#ffd23d',distance:'#359fff',heartRate:'#ff6875',hrv:'#ff6c9c',stress:'#8edb66',deep:'#8f6ee5',light:'#c1a8fc',rem:'#6097ed',awake:'#ffc45c'};
 const names = {steps:'步数',calorie:'活动热量',distance:'行走距离',floor:'爬楼',heartRate:'心率',restHeartRate:'静息心率',hrv:'HRV RMSSD',stress:'压力',sleepScore:'睡眠评分',sleep:'睡眠区间'};
 const state = {date:data.rangeEnd.slice(0,10),period:7,metric:'steps',sources:{},goals:{steps:10000,calorie:500,distance:8},paused:matchMedia('(prefers-reduced-motion: reduce)').matches};
+// Scope preferences to this HTML; never store health records or credentials.
+const preferenceKey = 'huawei-health-view:' + location.pathname;
+let preferences = {};
+try{const saved=JSON.parse(localStorage.getItem(preferenceKey));if(saved&&typeof saved==='object'&&!Array.isArray(saved))preferences=saved;}catch{}
+for(const [key,min,max] of [['steps',1,100000],['calorie',1,10000],['distance',.1,1000]]){
+  const value=preferences.goals?.[key];if(typeof value==='number'&&Number.isFinite(value)&&value>=min&&value<=max)state.goals[key]=value;
+  document.querySelector(`#goals-form [name="${key}"]`).value=state.goals[key];
+}
+function savePreferences(){
+  try{localStorage.setItem(preferenceKey,JSON.stringify({goals:state.goals,sources:state.sources,groups:Object.fromEntries(groupPrefs)}));return true;}
+  catch{toast('浏览器未允许保存设置，本次选择仅在当前页面有效');return false;}
+}
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = (v,d=0) => v == null ? '—' : Number(v).toLocaleString('zh-CN',{maximumFractionDigits:d,minimumFractionDigits:d});
 const set = (id,value) => {$(id).textContent=value;};
@@ -13,7 +25,8 @@ const dateShift = (date,n) => {const d=new Date(`${date}T12:00:00+08:00`);d.setU
 const allRows = metric => metric==='sleep' ? data.sleep : (data.metrics[metric] || []);
 for(const metric of [...Object.keys(data.metrics),'sleep']){
   const counts={};for(const row of allRows(metric)) counts[row.source]=(counts[row.source]||0)+1;
-  state.sources[metric]=Object.keys(counts).sort((a,b)=>counts[b]-counts[a] || a.localeCompare(b))[0];
+  const saved=preferences.sources?.[metric];
+  state.sources[metric]=Object.hasOwn(counts,saved)?saved:Object.keys(counts).sort((a,b)=>counts[b]-counts[a] || a.localeCompare(b))[0];
 }
 const rows = (metric,date=state.date) => allRows(metric).filter(r=>r.source===state.sources[metric] && r.date===date);
 const daily = (metric,date=state.date) => {const r=rows(metric,date);return r.length ? r[r.length-1].value : null;};
@@ -115,7 +128,7 @@ function render(){
 }
 function selectDate(date){if(date<data.rangeStart.slice(0,10)||date>data.rangeEnd.slice(0,10)){toast('请选择导出范围内的日期');$('selected-date').value=state.date;return;}state.date=date;render();}
 function sourceDialog(){
-  const coverage=data.coverage,counts=coverage.endpointCounts || {},labels={data:'有数据',empty:'成功但为空',failed:'失败',not_called:'未调用',metadata:'元数据'},status=data.mode==='demo'?'模拟演示':coverage.status==='complete'?'导出范围完成':'部分覆盖';
+  const coverage=data.coverage,counts=coverage.endpointCounts || {},labels={data:'有数据',empty:'成功但为空',failed:'失败',not_called:'未调用',metadata:'元数据'},status=data.mode==='demo'?'模拟演示':coverage.status==='complete'?'导出范围完成':'导出文件已生成 · 部分范围未覆盖';
   let html=`<div class="coverage-row"><span class="coverage-chip">${status}</span>${Object.entries(counts).map(([k,v])=>`<span class="coverage-chip">${esc(labels[k]||k)} ${esc(v)}</span>`).join('')}<span class="coverage-chip">未完成数据集 ${esc(coverage.incompleteDatasets??0)}</span></div>`;
   for(const metric of [...Object.keys(data.metrics),'sleep']){
     const sources=[...new Set(allRows(metric).map(r=>r.source))];if(!sources.length)continue;
@@ -124,7 +137,7 @@ function sourceDialog(){
   }
   html+=`<ul class="notes-list">${[...(data.mode==='demo'?['当前所有数值为确定性生成的模拟数据，没有连接华为账号。']:[]),`导出日期：${data.rangeStart.slice(0,10)} 至 ${data.rangeEnd.slice(0,10)}；Asia/Shanghai。`,'同一指标仅展示所选来源；日汇总重复时取最后一条，不相加。','默认来源为该指标记录最多的来源，可在此切换。',...(coverage.limitations||[]),...data.notes].map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`;
   $('source-content').innerHTML=html;
-  $('source-content').querySelectorAll('[data-source-metric]').forEach(select=>select.addEventListener('change',()=>{state.sources[select.dataset.sourceMetric]=select.value;render();sourceDialog();$('source-'+select.dataset.sourceMetric).focus();}));
+  $('source-content').querySelectorAll('[data-source-metric]').forEach(select=>select.addEventListener('change',()=>{state.sources[select.dataset.sourceMetric]=select.value;savePreferences();render();sourceDialog();$('source-'+select.dataset.sourceMetric).focus();}));
   if(!$('source-dialog').open)$('source-dialog').showModal();
 }
 function motion(){
@@ -141,7 +154,7 @@ for(const id of ['source-button','rail-source'])$(id).addEventListener('click',s
 document.querySelectorAll('[data-close]').forEach(button=>button.addEventListener('click',()=>button.closest('dialog').close()));
 document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('click',event=>{const r=dialog.getBoundingClientRect();if(event.target===dialog&&(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom))dialog.close();}));
 $('goal-button').addEventListener('click',()=>$('goals-dialog').showModal());
-$('goals-form').addEventListener('submit',event=>{event.preventDefault();const values=new FormData(event.target);for(const key of ['steps','calorie','distance'])state.goals[key]=Number(values.get(key));$('goals-dialog').close();renderActivity();renderObservation();toast('每日目标已更新');});
+$('goals-form').addEventListener('submit',event=>{event.preventDefault();const values=new FormData(event.target);for(const key of ['steps','calorie','distance'])state.goals[key]=Number(values.get(key));$('goals-dialog').close();renderActivity();renderObservation();if(savePreferences())toast('每日目标已保存，刷新后保留');});
 $('motion-button').addEventListener('click',()=>{state.paused=!state.paused;motion();});
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',event=>{state.paused=event.matches;motion();});
 $('fullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{toast('浏览器未允许全屏，可使用窗口的全屏按钮');}});
@@ -149,5 +162,5 @@ document.addEventListener('fullscreenchange',()=>{$('fullscreen').setAttribute('
 document.querySelectorAll('.rail-nav a').forEach(link=>link.addEventListener('click',()=>{document.querySelectorAll('.rail-nav a').forEach(a=>a.classList.toggle('active',a===link));}));
 let resizeTimer;
 window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(renderTrend,150);});
-set('data-badge',data.mode==='demo'?'模拟数据演示':'本地导出数据');set('footer-mode',data.mode==='demo'?'全部为模拟数据，无账号连接':'本人数据导出 · 无外部请求');set('coverage-summary',data.mode==='demo'?'30 天模拟快照':data.coverage.status==='complete'?'导出范围完成':'部分覆盖 · 详情见数据与来源');
+set('data-badge',data.mode==='demo'?'模拟数据演示':'本地导出数据');set('footer-mode',data.mode==='demo'?'全部为模拟数据，无账号连接':'本人数据导出 · 无外部请求');set('coverage-summary',data.mode==='demo'?'30 天模拟快照':data.coverage.status==='complete'?'导出范围完成':'导出文件已生成 · 部分范围未覆盖');
 motion();render();

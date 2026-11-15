@@ -100,7 +100,7 @@ def paged(request,path,params,target,max_pages,start,end):
             'status':'data' if rows or undated else 'empty' if complete else 'partial'}
 
 
-def export(client,output,days=30,selected=None,max_pages=100,now=None):
+def export(client,output,days=30,selected=None,max_pages=100,now=None,progress=None):
     if days<1 or max_pages<1:raise h.HealthError('Days and pages must be positive')
     output=Path(output)
     if output.exists() and any(output.iterdir()):
@@ -120,11 +120,17 @@ def export(client,output,days=30,selected=None,max_pages=100,now=None):
     catalog=json.loads((h.ROOT/'references/api-catalog.json').read_text())['interfaces']
     interfaces={x['path']:{'endpoint':x['path'],'method':x['method'],'calls':[],
                 'status':'not_called','reason':SKIP.get(x['path'])} for x in catalog}
-    state={'halted':False};issues=[]
+    state={'halted':False,'requests':0};issues=[]
+    def report(message):
+        if progress:progress(message)
+    report('正在校验本次会话与账号区域…')
     client.ready()
+    report('会话校验通过，开始读取数据；请求总数取决于云端分页。')
 
     def request(path,params):
         if state['halted']:return None
+        state['requests']+=1
+        report(f"正在读取第 {state['requests']} 次请求：{path}")
         item={'parameters':params.copy()}
         try:
             value=client.query(path,params)
@@ -139,6 +145,7 @@ def export(client,output,days=30,selected=None,max_pages=100,now=None):
             interfaces[path]['calls'].append(item)
             # Checkpoint partial results before moving to another request.
             h.private_json(output/'interfaces'/(path.strip('/').replace('/','__')+'.json'),interfaces[path])
+            report(f"第 {state['requests']} 次请求{'成功' if item['status']=='success' else '失败'}，结果已保存。")
             time.sleep(.15)
 
     cloud_types={x['cloudType'] for x in chosen if x['category'] in (0,1,2) and x['typeId'] not in (33259,33260)}
@@ -201,6 +208,7 @@ def export(client,output,days=30,selected=None,max_pages=100,now=None):
             if selected is None or kind in selected:
                 request('/dataQuery/health/getHealthData',{'type':kind,'queryType':2,'dataType':2,'deviceCode':0,'startTime':left,'endTime':right})
         request('/dataQuery/sport/getSportsDataByTime',{'queryType':2,'dataType':2,'deviceCode':0,'startTime':left,'endTime':right,'sportTypes':[6,7,8]})
+    report('读取结束，正在整理数据集、字段说明和覆盖报告…')
     names={'DATA_POINT_DYNAMIC_HEARTRATE':'动态心率','DATA_POINT_REST_HEARTRATE':'静息心率',
            'DATA_POINT_NEW_REST_HEARTRATE':'新版静息心率','PROFESSIONAL_SLEEP_SHALLOW':'浅睡',
            'PROFESSIONAL_SLEEP_DEEP':'深睡','PROFESSIONAL_SLEEP_DREAM':'快速眼动睡眠',
@@ -256,8 +264,10 @@ def export(client,output,days=30,selected=None,max_pages=100,now=None):
        '原始响应保存在各接口JSON calls[].response；清洗结果保存在datasets/；detailData二进制内容未解码。']}
     h.private_json(output/'manifest.json',manifest)
     archive=output/'huawei-health-data.zip'
+    report('正在打包 JSON 与覆盖报告…')
     with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
         for file in sorted(output.rglob('*.json')):z.write(file,str(file.relative_to(output)))
     archive.chmod(0o600)
     for folder in [p for p in output.rglob('*') if p.is_dir()]:folder.chmod(0o700)
+    report('导出文件与 ZIP 已生成；部分范围未覆盖，详见 manifest.json。')
     return manifest
