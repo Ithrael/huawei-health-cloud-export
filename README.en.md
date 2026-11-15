@@ -157,20 +157,48 @@ An export may take several minutes, depending on the selected types, data volume
 
 Live progress goes to stderr: session validation, numbered requests and outcomes, normalization, and ZIP packaging. Stdout remains the final JSON summary, with a human-readable message explaining that files were generated with partial coverage and can be used for a dashboard. Authentication/rate-limit stops and request failures are called out separately. Exit code 2 retains its partial-coverage meaning.
 
-## Observe session renewal
+## Token renewal
 
-When you explicitly request ongoing maintenance of the current session, run the renewal observer:
+The project exchanges a `refreshToken` for a new `accessToken` to maintain health API access. After a normal initial login, the private session cache stores `uid`, `accessToken`, `refreshToken`, and the millisecond expiry timestamp `accessTokenExpireTime`. It does not store passwords or verification codes. Directories use mode `0700` and files use `0600`.
+
+| Use case | Renewal behavior |
+| --- | --- |
+| Occasional exports (★ Recommended) | Validate the session at export startup; check expiry before every data request and refresh when 120 seconds or less remain. No separate observer is needed. |
+| Renewal while idle | Run `scripts/keepalive.py` only when explicitly requested. It schedules refreshes using the cached expiry time and observes for 24 hours by default. |
+
+The implementation is in [health.py](scripts/health.py) and [keepalive.py](scripts/keepalive.py):
+
+1. Send the cached `refreshToken` and `appId=10414141` to `https://healthsession.things.dbankcloud.cn/commonAbility/userAccessToken/refresh`.
+2. Require a successful response with an access token and expiry time. If a `uid` is returned, it must match the cached account. Save a new `refreshToken` when returned; otherwise retain the existing one. Replace the cache atomically through a temporary file.
+3. At export startup and after each observer renewal, verify the account and China region through `/commonAbility/userAccessToken/query` on the same host. The observer also requires the new expiry to advance beyond the renewal margin to avoid repeated refreshes.
+
+### Observe ongoing renewal
+
+Reuse the path variables above and the confirmed session. Set the paths again in a new terminal; do not start a new login:
 
 ```sh
 python3 "$HH_SKILL_DIR/scripts/keepalive.py" --session "$HH_SESSION" \
   --state "$HH_WORK_DIR/.local/keepalive/status.json" --hours 24
 ```
 
-This reuses the path variables above and the confirmed session. Set the paths again in a new terminal; do not start a new login to run the observer.
+By default, the observer calls the normal refresh endpoint 120 seconds before the access token expires, then verifies the account context. While waiting, it reloads the cache at intervals of at most 60 seconds. It does not read health data, log in, or send SMS messages. Set `--hours 0` to run until manually stopped; stop it with SIGTERM or Ctrl+C.
 
-By default, the observer calls the normal refresh endpoint 120 seconds before the access token expires, then verifies the account context. It does not read health data, log in, or send SMS messages. Only one observer may use a session at a time. Set `--hours 0` to run until manually stopped; stop it with SIGTERM or Ctrl+C. The status file and standard output report timing, counters, and token rotation flags without exposing tokens or account details. Any refresh or verification failure stops the observer without automatically logging in again.
+The status file and standard output include `phase`, `refreshCount`, expiry/next-refresh times, and token rotation flags without exposing tokens or account details. `phase=waiting` means it is waiting, `refreshed` records a completed renewal, and `failed` means it has stopped. Waiting does not establish long-term validity. To inspect the cache:
 
-This process renews the health API access token; it does not renew cookies for the official website login. The refresh token's long-term validity, revocation policy, and ability to support indefinite renewal remain unconfirmed. Short-term success does not establish permanent validity. The observer depends on a running local process, network connectivity, and the computer remaining awake. It does not install a startup task by default.
+```sh
+python3 "$HH_SKILL_DIR/scripts/health.py" status --session "$HH_SESSION"
+```
+
+`status` reads only the local cache and does not validate it online. A positive remaining lifetime does not establish that the server still accepts the token.
+
+### Known limitations
+
+- Only one observer may use a session at a time, but the lock currently covers observers only; exports and manual refreshes do not share it. Stop the observer before exporting with the same cache, then restart it afterward. Do not concurrently export, manually refresh, or re-import the same cache: competing writers may overwrite newer credentials or race during refresh.
+- A network, refresh, or account-verification failure stops the observer. There is no automatic retry, login, or SMS fallback. Inspect the redacted status and resolve the cause; use normal account-owner login if reauthentication is necessary.
+- Renewal applies to health API access tokens, not official website login cookies. The refresh token's long-term validity, revocation policy, and ability to support indefinite renewal remain unconfirmed. Short-term success does not establish permanent validity.
+- The observer depends on a running local process, network connectivity, and the computer remaining awake. It does not execute while the process is stopped or the computer sleeps, and does not install a startup task by default.
+
+Offline renewal tests use a simulated client to verify scheduling, failure stops, and the single-observer lock. They do not establish long-term renewal with real tokens.
 
 ## Output
 
