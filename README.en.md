@@ -4,6 +4,21 @@
 
 A standalone Codex skill and Python project for exporting your own Huawei Health data through read-only requests. Sign in with your own Huawei account, password, and an SMS verification code you provide to export activity, sleep, HRV, heart rate, stress, and emotion data. The project also includes fitness capability endpoints whose request parameters have been verified.
 
+## Quickstart for AI agents (★ Recommended)
+
+Send this prompt to an agent with local file access and terminal execution to try the simulated dashboard:
+
+```text
+Use https://github.com/Ithrael/huawei-health-cloud-export.
+Use the existing complete local checkout, or obtain the full repository, including scripts, references, and assets.
+Read SKILL.md first and check the tools and dependencies required for this task.
+Generate an offline dashboard with simulated data in a separate workspace outside the skill directory.
+This task is demo-only: no account, login, SMS code, or previous session is needed.
+Check the result and provide the HTML file's absolute path. Open a preview if browser tooling is available.
+```
+
+For existing data, give the agent your export directory and request a dashboard. Only an explicit request for fresh cloud data should start the workflow in `SKILL.md` and the [login instructions](references/browser-login.md), including your own login and any required SMS verification. The agent must wait for you to provide a requested code. On completion, report absolute artifact paths; for actual exports, also report the coverage status from `manifest.json`. Identify simulated output as demo data.
+
 ## Dashboard preview
 
 These are actual screenshots of the built-in `--demo` mode, using fictional data rather than personal health records. The dashboard UI is currently in Chinese.
@@ -35,9 +50,29 @@ API source: **Huawei Health for Android, `com.huawei.health` 17.0.10.300 / versi
 
 The catalog contains **26 native API endpoints and 127 types from the newer data dictionary**, plus 11 ArkUI-X candidates. Of the 21 native endpoints tested, 20 succeeded with at least one set of parameters: 9 returned business data, 10 succeeded with empty results, and 1 provided synchronization metadata. The tested parameters for `getSampleSequenceLatest` failed. Other endpoints remain unverified; the exporter does not guess authentication schemes or trigger calculations.
 
+## Capabilities and compatibility
+
+Every mode needs the complete repository, local file access, and Python 3.10+ execution. The Python scripts require no third-party packages.
+
+| Task | Input and additional tools | Network and user interaction |
+| --- | --- | --- |
+| Simulated dashboard | Built-in demo data; no login browser needed | Generation is offline; no account required |
+| Dashboard from an export | Local export directory containing `manifest.json` | Generation is offline; no new login required |
+| Fresh cloud export | Tools that retain a Playwright `page`, run the browser helper, handle authentication results in memory, and import tokens through private stdin | Connects to Huawei's official login and health endpoints; waits for your verification code when required |
+| Ongoing renewal (only when requested) | A confirmed session belonging to you; a system that supports `fcntl` | Calls normal refresh and account-context endpoints without automatically logging in again |
+
+The workflow has been verified in the macOS Codex / Playwright tool environment. `functions`, `store/load`, and `tools.*` in the login instructions are examples for that environment. Other agents must map them to equivalent capabilities and actual tool names; compatibility has not been tested individually. If login or private transfer capabilities are missing, report the blocked step and wait for it to be resolved rather than changing the requested task.
+
+Shell examples below use macOS / Linux POSIX shell syntax; `open` is a macOS command. The renewal script depends on `fcntl` and cannot run in native Windows Python. Other workflows have not been verified on native Windows. Viewing the dashboard requires a browser with `DecompressionStream`; generating the HTML does not require browser tooling.
+
 ## Use the skill (★ Recommended)
 
-Requires Python 3.10+ and browser tooling that can retain a Playwright `page` object. The Python scripts require no third-party packages. The root [SKILL.md](SKILL.md) contains the complete skill workflow.
+The root [SKILL.md](SKILL.md) is the execution entry point. Keep it together with `scripts/`, `references/`, and `assets/`. If you do not already have the repository, run this in your chosen code directory:
+
+```sh
+git clone https://github.com/Ithrael/huawei-health-cloud-export.git
+cd huawei-health-cloud-export
+```
 
 Link or copy this project directory to `~/.codex/skills/huawei-health-cloud-export`, then invoke the skill. If a skill with the same name already exists, preserve the previous version before replacing it. You can also ask the assistant to use this project's `SKILL.md` directly.
 
@@ -52,20 +87,39 @@ Exports default to the most recent 30 calendar days in UTC+8. New credentials st
 
 ## Export with Python
 
-The skill handles the browser login and SMS workflow; the Python CLI does not accept a password argument. Follow the [browser login instructions](references/browser-login.md) to import tokens through hidden standard input into a new private session cache, then run:
+The skill handles browser login and SMS verification; the Python CLI does not accept a password argument. Initialize these paths from the repository root, keeping personal data outside the skill directory and generating a new run ID for every export:
 
 ```sh
-python3 scripts/health.py export \
-  --session .secrets/huawei-health/session.json \
-  --output exports/latest --days 30
+HH_SKILL_DIR="$(pwd)"
+HH_WORK_DIR="$HOME/HuaweiHealth"
+HH_RUN_ID="$(date +%Y%m%d-%H%M%S)"
+HH_SESSION="$HH_WORK_DIR/.secrets/huawei-health/session-$HH_RUN_ID.json"
+HH_OUTPUT="$HH_WORK_DIR/exports/$HH_RUN_ID"
+```
 
-# Restrict version-based reads by type; regular statistics endpoints are still queried.
-python3 scripts/health.py export \
-  --session .secrets/huawei-health/session.json \
-  --output exports/selected --types 500044,7,9,700013
+For an installed skill, set `HH_SKILL_DIR` to its actual absolute path; adjust `HH_WORK_DIR` as needed. These variables contain only paths and a run ID. Follow the [browser login instructions](references/browser-login.md) to import this login's tokens through hidden stdin into the cache at `HH_SESSION`, then run:
 
-python3 scripts/health.py status --session .secrets/huawei-health/session.json
-python3 -m unittest discover -s tests
+Shell variables only persist in the current terminal. If an agent's terminal calls use separate shells, retain the same run's paths and set them again in each call, or use absolute paths directly. Do not regenerate the run ID after importing tokens and accidentally select a different cache.
+
+```sh
+python3 "$HH_SKILL_DIR/scripts/health.py" export \
+  --session "$HH_SESSION" --output "$HH_OUTPUT" --days 30
+```
+
+To restrict version-based reads, append `--types 500044,7,9,700013` to the export command; regular statistics endpoints are still queried. Generate a new run ID for each export. The output directory must be empty; do not clear or mix existing data.
+
+With exit code **0** or **2** and a readable `manifest.json` in the output, you can generate the dashboard below. **2** means partial coverage: chaining export and dashboard commands with `&&` would skip the partial results. For exit code **1**, address the reported error first.
+
+```sh
+python3 "$HH_SKILL_DIR/scripts/dashboard.py" \
+  --input "$HH_OUTPUT" --output "$HH_OUTPUT/dashboard.html"
+```
+
+Inspect the selected cache's status or run offline tests:
+
+```sh
+python3 "$HH_SKILL_DIR/scripts/health.py" status --session "$HH_SESSION"
+python3 -m unittest discover -s "$HH_SKILL_DIR/tests"
 ```
 
 An export may take several minutes, depending on the selected types, data volume, and pagination. Use a fresh output directory for each run; do not mix accounts. Network exports use normal API requests to read your own data. Creating the skill or running offline tests does not log in or send SMS messages.
@@ -75,9 +129,11 @@ An export may take several minutes, depending on the selected types, data volume
 When you explicitly request ongoing maintenance of the current session, run the renewal observer:
 
 ```sh
-python3 scripts/keepalive.py --session /path/to/your/workspace/.secrets/huawei-health/session.json \
-  --state /path/to/your/workspace/.local/keepalive/status.json --hours 24
+python3 "$HH_SKILL_DIR/scripts/keepalive.py" --session "$HH_SESSION" \
+  --state "$HH_WORK_DIR/.local/keepalive/status.json" --hours 24
 ```
+
+This reuses the path variables above and the confirmed session. Set the paths again in a new terminal; do not start a new login to run the observer.
 
 By default, the observer calls the normal refresh endpoint 120 seconds before the access token expires, then verifies the account context. It does not read health data, log in, or send SMS messages. Only one observer may use a session at a time. Set `--hours 0` to run until manually stopped; stop it with SIGTERM or Ctrl+C. The status file and standard output report timing, counters, and token rotation flags without exposing tokens or account details. Any refresh or verification failure stops the observer without automatically logging in again.
 
@@ -107,8 +163,8 @@ Coverage of the entire app has not been verified, so exports default to `manifes
 With Python 3.10+ installed, run these commands from the project root. No account or third-party Python packages are required:
 
 ```sh
-python3 scripts/dashboard.py --demo --output exports/demo/dashboard.html
-open exports/demo/dashboard.html
+python3 scripts/dashboard.py --demo --output "$HOME/HuaweiHealth/exports/demo/dashboard.html"
+open "$HOME/HuaweiHealth/exports/demo/dashboard.html"
 ```
 
 The `open` command is for macOS. On other platforms, double-click the generated `dashboard.html` in your file manager and open it in a browser that supports `DecompressionStream`. The top-right badge says **Simulated data demo** (模拟数据演示). This mode does not log in or call health APIs.
@@ -124,11 +180,12 @@ Use $huawei-health-cloud-export to show the offline health dashboard with simula
 To retrieve fresh data, first follow **Use the skill** above to sign in and export your own records. If you already have an export directory, run:
 
 ```sh
-python3 scripts/dashboard.py --input exports/latest --output exports/latest/dashboard.html
-open exports/latest/dashboard.html
+HH_EXPORT_DIR="/absolute/path/to/your/export"
+python3 scripts/dashboard.py --input "$HH_EXPORT_DIR" --output "$HH_EXPORT_DIR/dashboard.html"
+open "$HH_EXPORT_DIR/dashboard.html"
 ```
 
-Replace `exports/latest` with your export directory, which should contain `manifest.json` and the files from that export. Dashboard generation only reads local files and makes no network requests; partial exports can also display the data already retrieved. The page is an offline snapshot. To update it, export again, regenerate the HTML, and reload the page.
+Set `HH_EXPORT_DIR` to the actual absolute path of an existing export, containing `manifest.json` and its exported files. Run these commands from the repository root; for an installed skill, use the script's absolute path instead. Dashboard generation only reads local files and makes no network requests; partial exports can also display the data already retrieved. The page is an offline snapshot. To update it, export again, regenerate the HTML, and reload the page.
 
 The dashboard uses a Huawei watch-inspired design with an AMOLED black background, rounded cards, colorful charts, and large numbers. It displays custom activity rings, heart rate, HRV, activity trends, sleep stages, and stress records. Controls support dates, 7- and 30-day ranges, trend metrics, per-metric data sources, daily goals, previous/next-day navigation, jumps to card details, fullscreen, and pausing animations. The layout adapts to mobile screens and respects the system's reduced-motion preference. Data, styles, and scripts are embedded in a single HTML file that works offline. You can also ask the skill to “generate a health dashboard from this export directory” or “show the dashboard using simulated data.”
 
@@ -150,7 +207,7 @@ Use the top navigation on desktop or the bottom pill navigation on mobile to swi
 
 Archive files are embedded individually with gzip compression and decompressed on demand in the browser, which must support `DecompressionStream`. Dense charts explicitly label the number of sampled points; the complete records are not truncated. Display copies hide authentication fields and convert large integers to strings to preserve precision. The original export files on disk are not modified. Unknown units, enumerations, and binary payloads are not interpreted as health measurements.
 
-Simulated pages always identify their data as fictional. Pages generated from real exports retain coverage limitations, leave missing values empty, and keep data from different devices separate. Only recognized fields are rendered as measurements: undecoded sleep details and summaries with unconfirmed units are not used to infer durations. Goals apply only to the current page and reset to their defaults on reload. Generated HTML contains health data and is stored in the Git-ignored `exports/` directory alongside the JSON files. It is not uploaded automatically or added automatically to the existing data ZIP.
+Simulated pages always identify their data as fictional. Pages generated from real exports retain coverage limitations, leave missing values empty, and keep data from different devices separate. Only recognized fields are rendered as measurements: undecoded sleep details and summaries with unconfirmed units are not used to infer durations. Goals apply only to the current page and reset to their defaults on reload. HTML generated from real records contains health data and should be kept alongside JSON files in your personal data workspace; the repository's `exports/` directory is also Git-ignored. Generated files are not uploaded automatically or added automatically to the existing data ZIP.
 
 For request parameter differences, failure cases, authentication schemes, and code locations, see the [interface notes](references/interfaces.md), [API catalog](references/api-catalog.json), and [type mappings](references/type-mapping.json). Regions outside mainland China have not been verified. When updating the supported app version, update provenance and verification records as well as request headers.
 

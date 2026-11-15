@@ -2,6 +2,8 @@
 
 本流程依赖可保持 Playwright `page` 对象的浏览器工具。先发现实际工具名；下面用本环境的 `mcp__playwright__browser_run_code_unsafe` 举例。不要假设 `globalThis` 能跨调用保存状态，helper 将状态保存在当前 `page` 上。
 
+下文的 `functions`、`store/load`、`tools.*` 和工具结果格式是已验证环境的适配示例，不是所有 Agent 都提供的固定 API。迁移时需找到等价的持久页面、浏览器代码执行、内存处理及私密 stdin 能力，并按实际返回结构调整包装器。缺少这些能力时报告具体阻塞，不把密码或令牌改放进 shell 参数或文件；其他 Agent 的登录流程尚未逐一验证。
+
 ## 加载与调用 helper
 
 用正常文件读取工具读取技能目录下的 `scripts/browser_step.js`，将源码存到 `functions` 的会话内存，例如 `store("hw.helper", result.output)`；不需要把源码复制到工作区。创建一个新的 `isolatedContext` 和 `about:blank` 标签页，并保持后续操作都在该页。

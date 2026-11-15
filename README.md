@@ -4,6 +4,21 @@
 
 独立的 Codex Skill 与 Python 只读导出项目。支持本人用户名、密码、本人短信验证码登录，导出活动、睡眠、HRV、心率、压力、情绪等健康数据，并覆盖已经确认参数的运动能力读取接口。
 
+## 给 AI Agent 的快速开始（★推荐）
+
+将下面这段话发给具备本地文件读写和终端执行能力的 Agent，即可先体验模拟大屏：
+
+```text
+使用 https://github.com/Ithrael/huawei-health-cloud-export。
+本地已有完整仓库时直接使用；否则获取完整仓库，包括 scripts、references 和 assets。
+先读取 SKILL.md，确认本次任务需要的工具和依赖。
+在技能目录之外的独立工作目录中，用模拟数据生成离线健康大屏。
+本次仅运行模拟模式，无需账号、登录、短信验证码或历史会话。
+检查生成结果，提供 HTML 的绝对路径；有浏览器工具时打开预览。
+```
+
+已有导出时，向 Agent 提供导出目录并要求生成大屏；只有明确要求读取新的云端数据时，才按 `SKILL.md` 读取 [登录说明](references/browser-login.md)，完成本人登录和必要的短信验证。需要验证码时等待本人提交。任务完成后提供产物的绝对路径；使用实际导出数据时同时报告 `manifest.json` 的覆盖状态，模拟模式明确标注模拟数据。
+
 ## 大屏预览
 
 以下为项目自带 `--demo` 模拟数据的实际页面截图，不含个人健康数据。先看健康总览，再按需切换到全部指标和数据档案。
@@ -35,9 +50,29 @@
 
 当前整理了 **26 条原生相关接口、127 个新版字典类型**，另附 ArkUI-X 的 11 条候选。实测 21 条原生接口，20 条至少一组参数成功：9 条有业务数据、10 条成功但为空、1 条同步辅助接口。`getSampleSequenceLatest` 的已测参数失败。其余接口保持未验证状态，不自动猜测鉴权或发起计算。
 
+## 能力要求与兼容性
+
+所有模式均需完整仓库、本地文件读写与 Python 3.10+ 执行能力；Python 脚本无第三方包依赖。
+
+| 任务 | 输入及额外工具 | 网络与本人交互 |
+| --- | --- | --- |
+| 模拟大屏 | 自带模拟数据；无需登录浏览器 | 生成过程不联网，无需账号 |
+| 已有导出生成大屏 | 含 `manifest.json` 的本地导出目录 | 生成过程不联网，无需重新登录 |
+| 新的云端导出 | 能保留 Playwright `page`、执行浏览器 helper、在内存处理认证结果及通过私密 stdin 导入令牌的工具 | 连接华为官方登录页及健康接口；需要时等待本人提供验证码 |
+| 持续续期（仅在明确要求时） | 已确认属于本人的缓存；系统支持 `fcntl` | 连接正常 refresh / 账号校验接口，不自动重登 |
+
+当前已在 macOS 的 Codex / Playwright 工具环境验证。登录说明中的 `functions`、`store/load`、`tools.*` 是该环境的适配示例；其他 Agent 应使用等价能力及实际工具名，尚未逐一验证兼容。缺少登录或私密传输能力时，说明阻塞步骤并等待处理，不擅自改变用户指定的任务。
+
+下文 Shell 示例使用 macOS / Linux 的 POSIX Shell 语法，`open` 为 macOS 命令。续期脚本依赖 `fcntl`，不能在原生 Windows Python 中运行；其他流程在原生 Windows 上尚未验证。查看大屏需要浏览器支持 `DecompressionStream`，生成 HTML 本身不需要浏览器工具。
+
 ## 使用 Skill（★推荐）
 
-需要 Python 3.10+ 和能保持 Playwright `page` 的浏览器工具；Python 运行无第三方依赖。根目录的 [SKILL.md](SKILL.md) 是完整技能入口。
+根目录的 [SKILL.md](SKILL.md) 是完整技能入口，应与 `scripts/`、`references/`、`assets/` 一起保留。本地尚无仓库时，在选定的代码目录执行：
+
+```sh
+git clone https://github.com/Ithrael/huawei-health-cloud-export.git
+cd huawei-health-cloud-export
+```
 
 将本项目目录链接或复制到 `~/.codex/skills/huawei-health-cloud-export` 后调用；已有同名技能时先保留旧版，勿直接覆盖不明来源的内容。读取当前项目也可以直接让助手使用本项目的 `SKILL.md`。
 
@@ -52,20 +87,39 @@ $huawei-health-cloud-export "你的华为账号" "你的密码" --days 30
 
 ## Python 导出
 
-网页登录和短信流程由 Skill 驱动浏览器；Python CLI 不接收密码参数。按 [登录说明](references/browser-login.md) 将令牌通过隐藏 stdin 导入新的私密缓存后：
+网页登录和短信流程由 Skill 驱动浏览器；Python CLI 不接收密码参数。在仓库根目录初始化路径，个人数据放在技能目录之外，每次导出生成新的运行编号：
 
 ```sh
-python3 scripts/health.py export \
-  --session .secrets/huawei-health/session.json \
-  --output exports/latest --days 30
+HH_SKILL_DIR="$(pwd)"
+HH_WORK_DIR="$HOME/HuaweiHealth"
+HH_RUN_ID="$(date +%Y%m%d-%H%M%S)"
+HH_SESSION="$HH_WORK_DIR/.secrets/huawei-health/session-$HH_RUN_ID.json"
+HH_OUTPUT="$HH_WORK_DIR/exports/$HH_RUN_ID"
+```
 
-# 仅限制按版本读取的类型；统计等普通接口仍会查询
-python3 scripts/health.py export \
-  --session .secrets/huawei-health/session.json \
-  --output exports/selected --types 500044,7,9,700013
+已安装为 Skill 时，把 `HH_SKILL_DIR` 设为实际技能绝对路径；可调整 `HH_WORK_DIR`。这些变量只保存路径和运行编号。按 [登录说明](references/browser-login.md) 将本次令牌通过隐藏 stdin 导入 `HH_SESSION` 对应的缓存文件，再执行：
 
-python3 scripts/health.py status --session .secrets/huawei-health/session.json
-python3 -m unittest discover -s tests
+Shell 变量只在当前终端有效。Agent 的多次终端调用若不共享 Shell，应保留同次运行的路径，在每次调用中重新设置这些路径或直接使用绝对路径；不要在导入令牌后重新生成运行编号而改用另一个缓存。
+
+```sh
+python3 "$HH_SKILL_DIR/scripts/health.py" export \
+  --session "$HH_SESSION" --output "$HH_OUTPUT" --days 30
+```
+
+限制按版本读取的类型时，在上面的 `export` 命令末尾加 `--types 500044,7,9,700013`；统计等普通接口仍会查询。每次重新导出都重新生成运行编号，输出目录须为空；勿清空或混合已有数据。
+
+退出码 **0** 或 **2** 且输出中有可读 `manifest.json` 时，可继续生成大屏。**2** 表示部分覆盖，不要把导出和大屏命令用 `&&` 串联而跳过部分结果；退出码 **1** 时先处理报告的错误。
+
+```sh
+python3 "$HH_SKILL_DIR/scripts/dashboard.py" \
+  --input "$HH_OUTPUT" --output "$HH_OUTPUT/dashboard.html"
+```
+
+查看所选缓存状态或运行离线测试：
+
+```sh
+python3 "$HH_SKILL_DIR/scripts/health.py" status --session "$HH_SESSION"
+python3 -m unittest discover -s "$HH_SKILL_DIR/tests"
 ```
 
 一次导出可能需要数分钟，取决于类型、数据量和分页。输出目录须为本次新目录，不能混合不同账号。网络导出会按正常接口读取本人数据；生成 Skill 和离线测试不登录、不发短信。
@@ -75,9 +129,11 @@ python3 -m unittest discover -s tests
 用户明确要求持续维持本次会话时，可运行到期前续期观察器：
 
 ```sh
-python3 scripts/keepalive.py --session /本次工作区/.secrets/huawei-health/session.json \
-  --state /本次工作区/.local/keepalive/status.json --hours 24
+python3 "$HH_SKILL_DIR/scripts/keepalive.py" --session "$HH_SESSION" \
+  --state "$HH_WORK_DIR/.local/keepalive/status.json" --hours 24
 ```
+
+这里沿用上文已设置的路径变量及本次确认的缓存；新终端需重新设置路径，不新建登录。
 
 默认在访问令牌到期前120秒调用正常 refresh，再校验账号上下文；不读取健康数据、不登录、不发短信。同一会话只允许一个观察器。`--hours 0` 表示持续运行到手动停止，SIGTERM/Ctrl+C 可停止。状态文件和标准输出仅包含时间、计数和轮换布尔值，不包含令牌或账号。任何刷新/校验失败即停止，不自动重登。
 
@@ -107,8 +163,8 @@ python3 scripts/keepalive.py --session /本次工作区/.secrets/huawei-health/s
 安装 Python 3.10+ 后，在项目根目录运行以下命令，无需账号和第三方 Python 依赖：
 
 ```sh
-python3 scripts/dashboard.py --demo --output exports/demo/dashboard.html
-open exports/demo/dashboard.html
+python3 scripts/dashboard.py --demo --output "$HOME/HuaweiHealth/exports/demo/dashboard.html"
+open "$HOME/HuaweiHealth/exports/demo/dashboard.html"
 ```
 
 `open` 适用于 macOS；其他系统可在文件管理器中双击生成的 `dashboard.html`，用支持 `DecompressionStream` 的浏览器打开。页面右上角显示「模拟数据演示」，不会登录或请求健康接口。
@@ -124,11 +180,12 @@ open exports/demo/dashboard.html
 需要读取新数据时，先按上文「使用 Skill」完成本人登录与导出。已有导出目录时，直接运行：
 
 ```sh
-python3 scripts/dashboard.py --input exports/latest --output exports/latest/dashboard.html
-open exports/latest/dashboard.html
+HH_EXPORT_DIR="/实际导出目录"
+python3 scripts/dashboard.py --input "$HH_EXPORT_DIR" --output "$HH_EXPORT_DIR/dashboard.html"
+open "$HH_EXPORT_DIR/dashboard.html"
 ```
 
-将 `exports/latest` 换成自己的导出目录；该目录应包含 `manifest.json` 及本次导出文件。生成大屏只读取本地文件，不发起网络请求，`partial` 导出也能展示已取得的数据。打开后是导出时的离线快照；更新数据需重新导出、生成并刷新页面。
+先将 `HH_EXPORT_DIR` 设为已有导出的实际绝对路径；该目录应包含 `manifest.json` 及本次导出文件。上面的命令在仓库根目录运行；已安装为 Skill 时可用技能目录下脚本的绝对路径。生成大屏只读取本地文件，不发起网络请求，`partial` 导出也能展示已取得的数据。打开后是导出时的离线快照；更新数据需重新导出、生成并刷新页面。
 
 采用华为手表界面风格的 AMOLED 黑底、圆角卡片、彩色数据图和大字号数字，包含自定义活动三环、心率、HRV、活动趋势、睡眠分期和压力记录。支持日期、近7/30天、趋势指标、按指标选择数据来源、每日目标、前后日期切换、卡片详情定位、全屏和暂停动效；适配手机并遵循系统减弱动态偏好。单个 HTML 内嵌数据、样式和脚本，可离线打开。也可以直接对 Skill 说「把这个导出目录生成健康大屏」或「用模拟数据展示大屏」。
 
@@ -150,7 +207,7 @@ open exports/latest/dashboard.html
 
 档案逐文件 gzip 内嵌并在浏览器按需解压，需要支持 `DecompressionStream` 的浏览器。图表的密集采样会明确标出抽样点数，完整记录不截断。展示副本隐藏认证字段、大整数转成字符串保留精度，磁盘上的原始导出不修改。未知单位、枚举和二进制不推测成健康测量。
 
-模拟页面始终标明虚构数据；真实页面保留覆盖限制，不把缺失补为0，不合并不同设备。仅渲染已识别字段：尚未解码的睡眠详情和单位未确认的汇总不推测时长。目标只用于当前页面，刷新后恢复默认值。生成的 HTML 含健康数据，与 JSON 一样保存在忽略提交的 `exports/`；不会自动上传，也不自动加入原有数据 ZIP。
+模拟页面始终标明虚构数据；真实页面保留覆盖限制，不把缺失补为0，不合并不同设备。仅渲染已识别字段：尚未解码的睡眠详情和单位未确认的汇总不推测时长。目标只用于当前页面，刷新后恢复默认值。真实 HTML 含健康数据，与 JSON 一样应保存在个人数据工作目录；仓库内的 `exports/` 也已忽略提交。生成结果不会自动上传，也不自动加入原有数据 ZIP。
 
 接口参数差异、失败类型、不同鉴权和代码位置见 [接口说明](references/interfaces.md)、[接口清单](references/api-catalog.json)、[类型映射](references/type-mapping.json)。中国区以外尚未验证。更新版本时应同步来源和验证记录，而非只修改请求头。
 
