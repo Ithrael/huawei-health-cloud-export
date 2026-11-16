@@ -1,5 +1,6 @@
 {
   "count": 26,
+  "evidencePolicy": "反编译源码不随仓库分发（版权与体积）。sourcePath 为 APK 内部路径，可用 apk-provenance.json 中固定 SHA-256 的同一 APK 重现；不含本地副本即不承诺可直接点开。",
   "interfaces": [
     {
       "method": "POST",
@@ -9,7 +10,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetRunLevelReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetRunLevelReq.java",
           "lines": [
             49
           ]
@@ -18,7 +19,7 @@
       "requestModels": [
         {
           "class": "GetRunLevelReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetRunLevelReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetRunLevelReq.java",
           "fields": [
             {
               "key": "endDay",
@@ -73,7 +74,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSyncVersionsReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSyncVersionsReq.java",
           "lines": [
             13
           ]
@@ -82,7 +83,7 @@
       "requestModels": [
         {
           "class": "GetSyncVersionsReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSyncVersionsReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSyncVersionsReq.java",
           "fields": [
             {
               "key": "syncKeys",
@@ -112,7 +113,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthDataByTimeReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthDataByTimeReq.java",
           "lines": [
             40
           ]
@@ -121,7 +122,7 @@
       "requestModels": [
         {
           "class": "GetHealthDataByTimeReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthDataByTimeReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthDataByTimeReq.java",
           "fields": [
             {
               "key": "dataType",
@@ -181,7 +182,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthDataByReversedOrderReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthDataByReversedOrderReq.java",
           "lines": [
             40
           ]
@@ -190,7 +191,7 @@
       "requestModels": [
         {
           "class": "GetHealthDataByReversedOrderReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthDataByReversedOrderReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthDataByReversedOrderReq.java",
           "fields": [
             {
               "key": "dataType",
@@ -240,7 +241,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthDataByVersionReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthDataByVersionReq.java",
           "lines": [
             26
           ]
@@ -249,7 +250,7 @@
       "requestModels": [
         {
           "class": "GetHealthDataByVersionReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthDataByVersionReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthDataByVersionReq.java",
           "fields": [
             {
               "key": "dataType",
@@ -299,13 +300,13 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetLatestLacticReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetLatestLacticReq.java",
           "lines": [
             11
           ]
         },
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthDataLatestReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthDataLatestReq.java",
           "lines": [
             15
           ]
@@ -314,7 +315,7 @@
       "requestModels": [
         {
           "class": "GetLatestLacticReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetLatestLacticReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetLatestLacticReq.java",
           "fields": [
             {
               "key": "counts",
@@ -348,7 +349,7 @@
         },
         {
           "class": "GetHealthDataLatestReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthDataLatestReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthDataLatestReq.java",
           "fields": [
             {
               "key": "counts",
@@ -398,7 +399,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthStatReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthStatReq.java",
           "lines": [
             36
           ]
@@ -407,7 +408,7 @@
       "requestModels": [
         {
           "class": "GetHealthStatReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthStatReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetHealthStatReq.java",
           "fields": [
             {
               "key": "dataSource",
@@ -497,7 +498,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/fitness-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetLacticStatisticsReq.java",
+          "sourcePath": "fitness-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetLacticStatisticsReq.java",
           "lines": [
             11
           ]
@@ -506,7 +507,7 @@
       "requestModels": [
         {
           "class": "GetLacticStatisticsReq",
-          "file": "source-evidence/fitness-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetLacticStatisticsReq.java",
+          "sourcePath": "fitness-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetLacticStatisticsReq.java",
           "fields": [
             {
               "key": "endTime",
@@ -546,7 +547,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hihealthservice/sync/syncdata/dictionary/statistics/HealthStatisticsDownloadByVersionReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hihealthservice/sync/syncdata/dictionary/statistics/HealthStatisticsDownloadByVersionReq.java",
           "lines": [
             68
           ]
@@ -555,7 +556,7 @@
       "requestModels": [
         {
           "class": "HealthStatisticsDownloadByVersionReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hihealthservice/sync/syncdata/dictionary/statistics/HealthStatisticsDownloadByVersionReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hihealthservice/sync/syncdata/dictionary/statistics/HealthStatisticsDownloadByVersionReq.java",
           "fields": [
             {
               "key": "dataSource",
@@ -605,13 +606,13 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/utils/NspClient.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/utils/NspClient.java",
           "lines": [
             115
           ]
         },
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetMotionPathByVersionReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetMotionPathByVersionReq.java",
           "lines": [
             26
           ]
@@ -620,7 +621,7 @@
       "requestModels": [
         {
           "class": "GetMotionPathByVersionReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetMotionPathByVersionReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetMotionPathByVersionReq.java",
           "fields": [
             {
               "key": "condition",
@@ -675,13 +676,13 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/defpackage/mlg.java",
+          "sourcePath": "core-decompiled/sources/defpackage/mlg.java",
           "lines": [
             217
           ]
         },
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/utils/NspClient.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/utils/NspClient.java",
           "lines": [
             115
           ]
@@ -690,7 +691,7 @@
       "requestModels": [
         {
           "class": "GetMotionPathByTimeReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetMotionPathByTimeReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetMotionPathByTimeReq.java",
           "fields": [
             {
               "key": "dataType",
@@ -732,7 +733,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/extra-decompiled/sources/ezu$2.java",
+          "sourcePath": "extra-decompiled/sources/ezu$2.java",
           "lines": [
             32
           ]
@@ -751,8 +752,8 @@
         "queryType": 1
       },
       "requestFieldEvidence": {
-        "file": "extra-decompiled/sources/ezu$2.java",
-        "packagedFile": "source-evidence/extra-decompiled/sources/ezu$2.java",
+        "sourcePath": "extra-decompiled/sources/ezu$2.java",
+        "sourcePath": "extra-decompiled/sources/ezu$2.java",
         "lines": [
           23
         ],
@@ -770,7 +771,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/defpackage/vnl.java",
+          "sourcePath": "core-decompiled/sources/defpackage/vnl.java",
           "lines": [
             56
           ]
@@ -783,8 +784,8 @@
         ]
       },
       "requestExampleEvidence": {
-        "file": "core-decompiled/sources/defpackage/vnl.java",
-        "packagedFile": "source-evidence/core-decompiled/sources/defpackage/vnl.java",
+        "sourcePath": "core-decompiled/sources/defpackage/vnl.java",
+        "sourcePath": "core-decompiled/sources/defpackage/vnl.java",
         "lines": [
           54
         ],
@@ -802,7 +803,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetLoadPeakReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetLoadPeakReq.java",
           "lines": [
             11
           ]
@@ -811,7 +812,7 @@
       "requestModels": [
         {
           "class": "GetLoadPeakReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetLoadPeakReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetLoadPeakReq.java",
           "fields": [
             {
               "key": "dataType",
@@ -866,7 +867,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/fitness-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSampleSequenceByTimeReq.java",
+          "sourcePath": "fitness-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSampleSequenceByTimeReq.java",
           "lines": [
             83
           ]
@@ -875,7 +876,7 @@
       "requestModels": [
         {
           "class": "GetSampleSequenceByTimeReq",
-          "file": "source-evidence/fitness-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSampleSequenceByTimeReq.java",
+          "sourcePath": "fitness-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSampleSequenceByTimeReq.java",
           "fields": [
             {
               "key": "dataType",
@@ -932,7 +933,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hihealthservice/sync/syncdata/dictionary/detail/GetSampleSequenceByVersionReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hihealthservice/sync/syncdata/dictionary/detail/GetSampleSequenceByVersionReq.java",
           "lines": [
             92
           ]
@@ -941,7 +942,7 @@
       "requestModels": [
         {
           "class": "GetSampleSequenceByVersionReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hihealthservice/sync/syncdata/dictionary/detail/GetSampleSequenceByVersionReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hihealthservice/sync/syncdata/dictionary/detail/GetSampleSequenceByVersionReq.java",
           "fields": [
             {
               "key": "dataType",
@@ -1001,7 +1002,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hihealthservice/sync/syncdata/dictionary/detail/GetSampleSequenceLatestReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hihealthservice/sync/syncdata/dictionary/detail/GetSampleSequenceLatestReq.java",
           "lines": [
             15
           ]
@@ -1010,7 +1011,7 @@
       "requestModels": [
         {
           "class": "GetSampleSequenceLatestReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hihealthservice/sync/syncdata/dictionary/detail/GetSampleSequenceLatestReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hihealthservice/sync/syncdata/dictionary/detail/GetSampleSequenceLatestReq.java",
           "fields": [
             {
               "key": "counts",
@@ -1060,7 +1061,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSleepSportsDataLatestReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSleepSportsDataLatestReq.java",
           "lines": [
             14
           ]
@@ -1069,7 +1070,7 @@
       "requestModels": [
         {
           "class": "GetSleepSportsDataLatestReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSleepSportsDataLatestReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSleepSportsDataLatestReq.java",
           "fields": [
             {
               "key": "counts",
@@ -1114,7 +1115,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/defpackage/mlg.java",
+          "sourcePath": "core-decompiled/sources/defpackage/mlg.java",
           "lines": [
             211
           ]
@@ -1123,7 +1124,7 @@
       "requestModels": [
         {
           "class": "GetSleepStatReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetSleepStatReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/model/unite/GetSleepStatReq.java",
           "fields": [
             {
               "key": "dataSource",
@@ -1168,7 +1169,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSportDataByTimeReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSportDataByTimeReq.java",
           "lines": [
             42
           ]
@@ -1177,7 +1178,7 @@
       "requestModels": [
         {
           "class": "GetSportDataByTimeReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSportDataByTimeReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSportDataByTimeReq.java",
           "fields": [
             {
               "key": "dataType",
@@ -1237,7 +1238,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSportDataByVersionReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSportDataByVersionReq.java",
           "lines": [
             21
           ]
@@ -1246,7 +1247,7 @@
       "requestModels": [
         {
           "class": "GetSportDataByVersionReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSportDataByVersionReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSportDataByVersionReq.java",
           "fields": [
             {
               "key": "dataType",
@@ -1296,7 +1297,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSportDimenStatisticsReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSportDimenStatisticsReq.java",
           "lines": [
             31
           ]
@@ -1305,7 +1306,7 @@
       "requestModels": [
         {
           "class": "GetSportDimenStatisticsReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSportDimenStatisticsReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSportDimenStatisticsReq.java",
           "fields": [
             {
               "key": "dataSource",
@@ -1342,7 +1343,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSportStatReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSportStatReq.java",
           "lines": [
             31
           ]
@@ -1351,7 +1352,7 @@
       "requestModels": [
         {
           "class": "GetSportStatReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSportStatReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hwcloudmodel/healthdatacloud/model/GetSportStatReq.java",
           "fields": [
             {
               "key": "dataSource",
@@ -1396,7 +1397,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hihealthservice/sync/syncdata/dictionary/detail/GetSamplePeriodicReportByVersionReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hihealthservice/sync/syncdata/dictionary/detail/GetSamplePeriodicReportByVersionReq.java",
           "lines": [
             28
           ]
@@ -1405,7 +1406,7 @@
       "requestModels": [
         {
           "class": "GetSamplePeriodicReportByVersionReq",
-          "file": "source-evidence/core-decompiled/sources/com/huawei/hihealthservice/sync/syncdata/dictionary/detail/GetSamplePeriodicReportByVersionReq.java",
+          "sourcePath": "core-decompiled/sources/com/huawei/hihealthservice/sync/syncdata/dictionary/detail/GetSamplePeriodicReportByVersionReq.java",
           "fields": [
             {
               "key": "type",
@@ -1445,7 +1446,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/fitness-decompiled/sources/defpackage/qzt.java",
+          "sourcePath": "fitness-decompiled/sources/defpackage/qzt.java",
           "lines": [
             253
           ]
@@ -1465,7 +1466,7 @@
       "evidenceLevel": "source_call_chain",
       "evidence": [
         {
-          "file": "source-evidence/fitness-decompiled/sources/defpackage/qzt.java",
+          "sourcePath": "fitness-decompiled/sources/defpackage/qzt.java",
           "lines": [
             350
           ]

@@ -73,7 +73,7 @@ flowchart TD
 
 ## 接口来源与覆盖
 
-接口来源：**华为运动健康 Android `com.huawei.health` 17.0.10.300 / versionCode 1700010300**，2026-11-13 分析和实测。APK SHA-256：`27e6c6dbaa96e09e1314a1b40d00db4e87e73e8c8c8cbb54bcd495cf386c3119`。下载地址、证书指纹、核验方式见 [provenance](references/apk-provenance.json)，代码证据见 [source-evidence](references/source-evidence)。本项目不附 APK、个人健康数据或登录凭据。
+接口来源：**华为运动健康 Android `com.huawei.health` 17.0.10.300 / versionCode 1700010300**，2026-11-13 分析和实测。APK SHA-256：`27e6c6dbaa96e09e1314a1b40d00db4e87e73e8c8c8cbb54bcd495cf386c3119`。下载地址、证书指纹、核验方式见 [provenance](references/apk-provenance.json)。反编译源码不随仓库分发（版权与体积原因）；`api-catalog.json` 以 APK 内部 `sourcePath` 记录证据位置，可用同一 SHA-256 的 APK 重现，不承诺本地可直接点开。本项目不附 APK、反编译源码、个人健康数据或登录凭据。
 
 当前整理了 **26 条原生相关接口、127 个新版字典类型**，另附 ArkUI-X 的 11 条候选。实测 21 条原生接口，20 条至少一组参数成功：9 条有业务数据、10 条成功但为空、1 条同步辅助接口。`getSampleSequenceLatest` 的已测参数失败。其余接口保持未验证状态，不自动猜测鉴权或发起计算。
 

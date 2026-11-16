@@ -1,3 +1,4 @@
+# AI生成
 #!/usr/bin/env python3
 """Private Huawei Health China session transport and export entry point."""
 import argparse
@@ -18,8 +19,23 @@ DATA = 'https://healthdata.dbankcloud.cn'
 APP = '10414141'
 VERSION = 'and_health_17.0.10.300'
 ZONE = dt.timezone(dt.timedelta(hours=8))
-READ_PATHS = {entry['path'] for entry in json.loads((ROOT/'references/api-catalog.json').read_text())['interfaces']
-              if entry['runtimeStatus'] in {'returned_data', 'success_empty', 'success_metadata'}}
+READ_STATUSES = {'returned_data', 'success_empty', 'success_metadata'}
+_READ_PATHS = None
+
+
+def read_paths():
+    """Verified data-read paths, loaded lazily so a broken catalog fails with a clear error."""
+    global _READ_PATHS
+    if _READ_PATHS is None:
+        catalog = ROOT / 'references/api-catalog.json'
+        try:
+            entries = json.loads(catalog.read_text())['interfaces']
+            _READ_PATHS = {entry['path'] for entry in entries if entry['runtimeStatus'] in READ_STATUSES}
+        except (OSError, ValueError, KeyError, TypeError):
+            raise HealthError(f'API catalog unreadable or incomplete: {catalog}') from None
+        if not _READ_PATHS:
+            raise HealthError(f'API catalog contains no verified read endpoint: {catalog}')
+    return _READ_PATHS
 
 
 class HealthError(Exception):
@@ -46,7 +62,9 @@ def import_session(path, value):
     required = ('uid', 'accessToken', 'refreshToken', 'accessTokenExpireTime')
     if not isinstance(value, dict) or not all(value.get(k) for k in required):
         raise HealthError('Missing successful-session fields')
-    int(value['accessTokenExpireTime'])
+    expiry = int(value['accessTokenExpireTime'])
+    if expiry <= int(time.time()*1000):
+        raise HealthError('Access token already expired; complete a new login')
     if path.exists() and str(json.loads(path.read_text()).get('uid')) != str(value['uid']):
         raise HealthError('Cache belongs to another account; use a new session path')
     allowed = (*required, 'timeStamp', 'siteId', 'nationalCode', 'srvNationalCode')
@@ -69,7 +87,7 @@ class Client:
         if host == AUTH:
             allowed = path in {'/commonAbility/userAccessToken/refresh', '/commonAbility/userAccessToken/query'}
         else:
-            allowed = host == DATA and path in READ_PATHS
+            allowed = host == DATA and path in read_paths()
         if not allowed:
             raise HealthError('Not a verified read/session endpoint')
         headers = {'Content-Type':'application/json', 'x-huid':str(self.session['uid']),
@@ -118,7 +136,7 @@ class Client:
         private_json(self.path, self.session)
 
     def query(self, path, params):
-        if path not in READ_PATHS:
+        if path not in read_paths():
             raise HealthError('Not a verified data-read endpoint')
         if int(self.session['accessTokenExpireTime']) <= int(time.time()*1000)+120000:
             self.refresh()
@@ -147,9 +165,10 @@ def main():
         return 0
     client = Client(args.session)
     if args.command=='status':
+        expire = int(client.session.get('accessTokenExpireTime') or 0)
         print(json.dumps({'hasAccessToken':bool(client.session.get('accessToken')),
                           'hasRefreshToken':bool(client.session.get('refreshToken')),
-                          'accessRemainingMinutes':round((int(client.session['accessTokenExpireTime'])-time.time()*1000)/60000)}))
+                          'accessRemainingMinutes':round((expire-time.time()*1000)/60000)}))
         return 0
     if args.command=='refresh':
         client.refresh();print(json.dumps({'sessionUpdated':True}));return 0

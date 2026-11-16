@@ -1,3 +1,4 @@
+# AI生成
 """Source-backed comprehensive read plan for Huawei Health 17.0.10.300."""
 from collections import Counter
 import datetime as dt
@@ -25,12 +26,17 @@ SKIP={
  '/dataStat/v1/basicCalculations/lifetimeStatistics:calculate':'计算操作且需要serviceToken等其他鉴权；只读导出不调用。'}
 
 
+MEASUREMENT_CONTAINERS=('detailInfos','data','sportStat','professionalSleepTotal','heartRateTotal','stressTotal',
+    'statisticTotal','sleepTotal','sleepTotals','bloodOxygenSaturationTotal','bradycardiaAlarmTotal',
+    'exerciseIntensityTotal','heartRateRiseAlarmTotal','menstrualTotal')
+# Bookkeeping keys that never carry measurement rows; not reported as unknown containers.
+STRUCTURAL_KEYS={'deleteInfos','versions','currentVersion','resultCode','code','desc','message','timestamp','updateTime'}
+
+
 def records(value):
     """Only measurement rows; deleted IDs are never measurements."""
     out=[]
-    for key in ('detailInfos','data','sportStat','professionalSleepTotal','heartRateTotal','stressTotal','statisticTotal',
-                'sleepTotal','sleepTotals','bloodOxygenSaturationTotal','bradycardiaAlarmTotal',
-                'exerciseIntensityTotal','heartRateRiseAlarmTotal','menstrualTotal'):
+    for key in MEASUREMENT_CONTAINERS:
         group=value.get(key)
         if isinstance(group,list):out.extend(r for r in group if isinstance(r,dict))
         elif isinstance(group,dict):
@@ -40,11 +46,33 @@ def records(value):
     return out
 
 
+def unknown_containers(value):
+    """Top-level containers holding row-like data that records() does not read.
+
+    Reported as coverage warnings so a new cloud field cannot make an export look
+    empty without leaving a trace.
+    """
+    if not isinstance(value,dict):return []
+    found=[]
+    for key,group in value.items():
+        if not key or key in MEASUREMENT_CONTAINERS or key in STRUCTURAL_KEYS:continue
+        if isinstance(group,list):
+            if any(isinstance(row,dict) for row in group):found.append(key)
+        elif isinstance(group,dict):
+            if any(isinstance(rows,list) and any(isinstance(row,dict) for row in rows)
+                   for rows in group.values()):found.append(key)
+    return sorted(found)
+
+
 def in_range(row, start, end):
-    if row.get('recordDay'):
-        return int(start.strftime('%Y%m%d'))<=int(row['recordDay'])<=int(end.strftime('%Y%m%d'))
-    if row.get('startTime') or row.get('endTime'):
-        return int(row.get('endTime') or row['startTime'])>=int(start.timestamp()*1000) and int(row.get('startTime') or 0)<=int(end.timestamp()*1000)
+    """True/False inside the window, None when the row has no usable event time."""
+    try:
+        if row.get('recordDay'):
+            return int(start.strftime('%Y%m%d'))<=int(row['recordDay'])<=int(end.strftime('%Y%m%d'))
+        if row.get('startTime') or row.get('endTime'):
+            return int(row.get('endTime') or row['startTime'])>=int(start.timestamp()*1000) and int(row.get('startTime') or 0)<=int(end.timestamp()*1000)
+    except (TypeError,ValueError):
+        return None  # Malformed time fields become undated rows; never abort the export.
     return None  # Undated summaries are retained separately, not claimed as date-filtered.
 
 
@@ -78,11 +106,13 @@ def chunks(start_ms,end_ms):
 
 def paged(request,path,params,target,max_pages,start,end):
     rows=[];undated=[];deleted=[];cursor=params['version'];pages=0;reason=None;complete=False
+    warnings=set()
     for _ in range(max_pages):
         value=request(path,dict(params,version=cursor))
         if value is None:
             reason='request_failed_or_stopped';break
         pages+=1
+        warnings.update(unknown_containers(value))
         for row in records(value):
             inside=in_range(row,start,end)
             if inside is True:rows.append(row)
@@ -97,6 +127,7 @@ def paged(request,path,params,target,max_pages,start,end):
     else:reason='max_pages_reached'
     return {'records':rows,'undatedRecords':undated,'deleteInfos':deleted,'complete':complete,
             'pages':pages,'cloudTargetVersion':target,'reason':reason,
+            'coverageWarnings':sorted(warnings),
             'status':'data' if rows or undated else 'empty' if complete else 'partial'}
 
 

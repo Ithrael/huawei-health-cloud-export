@@ -1,3 +1,4 @@
+# AI生成
 import datetime as dt
 import io
 import json
@@ -139,7 +140,7 @@ class ExportTests(unittest.TestCase):
         self.assertNotIn('FAKE_TOKEN',str(progress))
         self.assertEqual(manifest['status'],'partial')
         self.assertEqual(len(list((out/'interfaces').glob('*.json'))),26)
-        self.assertTrue(all(p in h.READ_PATHS for p,_ in client.calls))
+        self.assertTrue(all(p in h.read_paths() for p,_ in client.calls))
         timed=[v for p,v in client.calls if p=='/dataQuery/health/getHealthData']
         self.assertEqual(len(timed),2)
         self.assertTrue(all(v['endTime']-v['startTime']+1<=7*86400000 for v in timed))
@@ -154,6 +155,54 @@ class ExportTests(unittest.TestCase):
                 self.assertNotIn(b'FAKE_TOKEN_NOT_FOR_EXPORT',raw)
                 self.assertNotIn(b'FAKE_REFRESH_NOT_FOR_EXPORT',raw)
         with self.assertRaises(h.HealthError):e.export(client,out,10,{500044},3,self.end)
+
+    def test_malformed_time_fields_become_undated_instead_of_aborting(self):
+        self.assertIsNone(e.in_range({'startTime':'not-a-number'},self.start,self.end))
+        self.assertIsNone(e.in_range({'recordDay':'abc'},self.start,self.end))
+        def query(*_):
+            return {'currentVersion':self.em,'detailInfos':[
+                {'startTime':'not-a-number','dataId':1},
+                {'startTime':self.em,'endTime':self.em,'dataId':2}]}
+        result=e.paged(query,e.HEALTH,{'version':0},self.em,2,self.start,self.end)
+        self.assertTrue(result['complete'])
+        self.assertEqual(len(result['records']),1)
+        self.assertEqual(len(result['undatedRecords']),1)
+
+    def test_unknown_containers_are_reported_not_silently_dropped(self):
+        self.assertEqual(e.records({'unknownContainer':[{'x':1}]}),[])
+        self.assertEqual(e.unknown_containers({'unknownContainer':[{'x':1}]}),['unknownContainer'])
+        self.assertEqual(e.unknown_containers({'widthPreferenceTotal':{'dev1':[{'x':1}]}}),
+                         ['widthPreferenceTotal'])
+        self.assertEqual(e.unknown_containers({'deleteInfos':[{'dataId':1}],'currentVersion':1}),[])
+        def query(*_):
+            return {'currentVersion':self.em,'newTotal':[{'recordDay':20261113}],'data':{}}
+        result=e.paged(query,e.HEALTH,{'version':0},self.em,1,self.start,self.end)
+        self.assertEqual(result['coverageWarnings'],['newTotal'])
+
+    def test_import_session_rejects_expired_session_and_missing_fields(self):
+        file=self.root/'cache/expired.json'
+        base={'uid':'owner','accessToken':'fake-at','refreshToken':'fake-rt',
+              'accessTokenExpireTime':int(self.start.timestamp()*1000)}
+        with self.assertRaises(h.HealthError) as caught:h.import_session(file,base)
+        self.assertIn('expired',str(caught.exception))
+        self.assertFalse(file.exists())
+        with self.assertRaises(h.HealthError):h.import_session(file,dict(base,refreshToken='',
+            accessTokenExpireTime=9999999999999))
+        with self.assertRaises(h.HealthError):h.import_session(file,dict(base,accessToken='',
+            accessTokenExpireTime=9999999999999))
+        # No length heuristic: short but non-empty fixture tokens stay acceptable.
+        h.import_session(file,dict(base,accessTokenExpireTime=9999999999999))
+        self.assertTrue(file.exists())
+
+    def test_catalog_loader_reports_unreadable_catalog(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            broken=Path(tmp)/'api-catalog.json'
+            broken.write_text('{"interfaces":[]}')
+            with patch.object(h,'_READ_PATHS',None), patch.object(h,'ROOT',Path(tmp)/'missing'):
+                with self.assertRaises(h.HealthError) as caught:h.read_paths()
+                self.assertIn('API catalog',str(caught.exception))
+            with patch.object(h,'_READ_PATHS',None), patch.object(h,'ROOT',Path(tmp)):
+                with self.assertRaises(h.HealthError):h.read_paths()
 
     @patch('export.time.sleep',lambda _:None)
     def test_http_429_stops_following_requests_and_keeps_partial_files(self):

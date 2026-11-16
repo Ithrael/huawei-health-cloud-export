@@ -1,6 +1,6 @@
 # 接口来源、状态与参数
 
-源 APK：17.0.10.300，versionCode 1700010300，包名 com.huawei.health。来源与 SHA-256 见 [apk-provenance.json](apk-provenance.json)。2026-11-13 从 48 个 DEX、dict_config.txt、原生调用链以及 ArkUI-X 资源整理；[api-catalog.json](api-catalog.json) 指向本项目的反编译证据文件和行号，39 个主要 Java 证据文件及补充跳绳报告调用类一同保存。
+源 APK：17.0.10.300，versionCode 1700010300，包名 com.huawei.health。来源与 SHA-256 见 [apk-provenance.json](apk-provenance.json)。2026-11-13 从 48 个 DEX、dict_config.txt、原生调用链以及 ArkUI-X 资源整理；[api-catalog.json](api-catalog.json) 以 APK 内部路径 `sourcePath` 和行号记录证据位置；反编译源码不随仓库分发，可用同一 SHA-256 的 APK 重现。
 
 网页登录、授权码交换和缓存刷新基于此前 15.1.6.310 建立并在 2026-11-13 成功使用的正常登录流程；数据接口清单、请求模型和类型映射已更新至 17.0.10.300。新建技能的离线测试不等于又完成一次真实登录。
 

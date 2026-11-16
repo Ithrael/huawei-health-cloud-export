@@ -10,5 +10,11 @@
   "source": "https://huawei-health.en.uptodown.com/android/download/1236555636",
   "sourceVersionList": "https://huawei-health.en.uptodown.com/android/versions",
   "downloadedAt": "2026-11-13",
-  "verification": "ZIP CRC通过；SHA-256与下载站一致；提取签名证书与旧包一致。未额外执行完整apksigner校验。"
+  "verification": "ZIP CRC通过；SHA-256与下载站一致；提取签名证书与旧包一致。未额外执行完整apksigner校验。",
+  "evidenceDistribution": {
+    "decompiledSourcesInRepo": false,
+    "reason": "不随仓库分发反编译 Java 源码：版权与体积原因。",
+    "reproducibleBy": "使用同一 sha256 的 APK 重新反编译；sourcePath 为 APK 内部路径，与 api-catalog.json 的 evidence/requestModels 对应。",
+    "apiCatalogPolicy": "api-catalog.json 的 evidencePolicy 字段说明同一口径。"
+  }
 }

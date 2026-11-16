@@ -1,0 +1,25 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Offline unit tests (no network, no credentials)
+        run: python -m unittest discover -s tests -v
+      - name: Syntax check
+        run: python -m compileall -q scripts tests
+      - name: Guard against committed secrets or session caches
+        run: |
+          ! git ls-files | grep -E '(^|/)\.secrets/|(^|/)exports/|session-[0-9]+\.json$'
