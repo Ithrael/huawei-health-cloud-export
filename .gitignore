@@ -14,6 +14,7 @@ __pycache__/
 context/
 memory/
 agents/.workspace
+skill/agents/.workspace
 skills/.workspace
 todo/.workspace
 messages/.workspace
@@ -29,4 +30,7 @@ coding_memory/
 docs/features/
 docs/decisions/
 docs/discussions/
+skill/docs/features/
+skill/docs/decisions/
+skill/docs/discussions/
 dist/

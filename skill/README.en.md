@@ -98,14 +98,14 @@ Shell examples below use macOS / Linux POSIX shell syntax; `open` is a macOS com
 
 The agent checks Python 3.10+ and, for fresh cloud exports, Playwright before running. It reuses existing tools and installs missing dependencies as described in [environment setup](references/environment-setup.md). Python scripts use the standard library only.
 
-The root [SKILL.md](SKILL.md) is the execution entry point. Keep it together with `scripts/`, `references/`, and `assets/`. If you do not already have the repository, run this in your chosen code directory:
+This directory’s [SKILL.md](SKILL.md) is the execution entry point. Keep it together with `scripts/`, `references/`, and `assets/`. If you do not already have the repository, run this in your chosen code directory:
 
 ```sh
 git clone https://github.com/Ithrael/huawei-health-cloud-export.git
-cd huawei-health-cloud-export
+cd huawei-health-cloud-export/skill
 ```
 
-Link or copy this project directory to `~/.codex/skills/huawei-health-cloud-export`, then invoke the skill. If a skill with the same name already exists, preserve the previous version before replacing it. You can also ask the assistant to use this project's `SKILL.md` directly.
+Link or copy this `skill/` directory to `~/.codex/skills/huawei-health-cloud-export`, then invoke the skill. If a skill with the same name already exists, preserve the previous version before replacing it. You can also ask the assistant to use this project's `SKILL.md` directly.
 
 ```text
 $huawei-health-cloud-export --username "your-huawei-account" --password "your-password"
@@ -118,7 +118,7 @@ Exports default to the most recent 30 calendar days in UTC+8. New credentials st
 
 ## Export with Python
 
-The skill handles browser login and SMS verification; the Python CLI does not accept a password argument. Initialize these paths from the repository root, keeping personal data outside the skill directory and generating a new run ID for every export:
+The skill handles browser login and SMS verification; the Python CLI does not accept a password argument. Initialize these paths from the `skill/` directory, keeping personal data outside the skill directory and generating a new run ID for every export:
 
 ```sh
 HH_SKILL_DIR="$(pwd)"
@@ -150,7 +150,7 @@ Inspect the selected cache's status or run offline tests:
 
 ```sh
 python3 "$HH_SKILL_DIR/scripts/health.py" status --session "$HH_SESSION"
-python3 -m unittest discover -s "$HH_SKILL_DIR/tests"
+python3 -m unittest discover -s "$HH_SKILL_DIR/../tests"
 ```
 
 An export may take several minutes, depending on the selected types, data volume, and pagination. Use a fresh output directory for each run; do not mix accounts. Network exports use normal API requests to read your own data. Creating the skill or running offline tests does not log in or send SMS messages.
@@ -246,7 +246,7 @@ python3 scripts/dashboard.py --input "$HH_EXPORT_DIR" --output "$HH_EXPORT_DIR/d
 open "$HH_EXPORT_DIR/dashboard.html"
 ```
 
-Set `HH_EXPORT_DIR` to the actual absolute path of an existing export, containing `manifest.json` and its exported files. Run these commands from the repository root; for an installed skill, use the script's absolute path instead. Dashboard generation only reads local files and makes no network requests; partial exports can also display the data already retrieved. The page is an offline snapshot. To update it, export again, regenerate the HTML, and reload the page.
+Set `HH_EXPORT_DIR` to the actual absolute path of an existing export, containing `manifest.json` and its exported files. Run these commands from the `skill/` directory; for an installed skill, use the script's absolute path instead. Dashboard generation only reads local files and makes no network requests; partial exports can also display the data already retrieved. The page is an offline snapshot. To update it, export again, regenerate the HTML, and reload the page.
 
 The dashboard uses a Huawei watch-inspired design with an AMOLED black background, rounded cards, colorful charts, and large numbers. It displays custom activity rings, heart rate, HRV, activity trends, sleep stages, and stress records. Controls support dates, 7- and 30-day ranges, trend metrics, per-metric data sources, daily goals, previous/next-day navigation, jumps to card details, fullscreen, and pausing animations. The layout adapts to mobile screens and respects the system's reduced-motion preference. Data, styles, and scripts are embedded in a single HTML file that works offline. You can also ask the skill to “generate a health dashboard from this export directory” or “show the dashboard using simulated data.”
 

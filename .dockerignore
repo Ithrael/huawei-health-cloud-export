@@ -1,0 +1,16 @@
+**
+!web/
+!web/Dockerfile
+!web/server.py
+!web/service.py
+!web/manage.py
+!skill/
+!skill/scripts/
+!skill/scripts/health.py
+!skill/scripts/export.py
+!skill/scripts/dashboard_catalog.py
+!skill/references/
+!skill/references/api-catalog.json
+!skill/references/apk-provenance.json
+!skill/references/mapping.json
+!skill/references/type-mapping.json

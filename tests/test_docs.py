@@ -11,7 +11,8 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-MARKDOWN = sorted(p for p in ROOT.rglob('*.md') if '.git' not in p.parts)
+SKILL = ROOT / 'skill'
+MARKDOWN = sorted(p for p in ROOT.rglob('*.md') if not {'.git', 'node_modules'}.intersection(p.parts))
 IGNORED_PREFIXES = ('http://', 'https://', '#', 'mailto:')
 
 
@@ -33,13 +34,13 @@ class DocumentationTests(unittest.TestCase):
 
     def test_no_reference_to_undistributed_sources(self):
         stale = []
-        for path in list(MARKDOWN) + sorted((ROOT / 'references').glob('*.json')):
+        for path in list(MARKDOWN) + sorted((SKILL / 'references').glob('*.json')):
             if 'source-evidence' in path.read_text(encoding='utf-8'):
                 stale.append(str(path.relative_to(ROOT)))
         self.assertEqual(stale, [], 'Docs still promise local source-evidence: ' + '; '.join(stale))
 
     def test_api_catalog_evidence_uses_reproducible_paths(self):
-        catalog = json.loads((ROOT / 'references/api-catalog.json').read_text(encoding='utf-8'))
+        catalog = json.loads((SKILL / 'references/api-catalog.json').read_text(encoding='utf-8'))
         self.assertIn('evidencePolicy', catalog)
         entries = []
         for interface in catalog['interfaces']:
@@ -54,7 +55,7 @@ class DocumentationTests(unittest.TestCase):
                 self.assertTrue(item['sourcePath'].endswith(('.java', '.kt', '.txt', '.xml')), item['sourcePath'])
 
     def test_provenance_declares_what_is_actually_distributed(self):
-        provenance = json.loads((ROOT / 'references/apk-provenance.json').read_text(encoding='utf-8'))
+        provenance = json.loads((SKILL / 'references/apk-provenance.json').read_text(encoding='utf-8'))
         self.assertFalse(provenance['evidenceDistribution']['decompiledSourcesInRepo'])
         self.assertRegex(provenance['sha256'], r'^[0-9a-f]{64}$')
 

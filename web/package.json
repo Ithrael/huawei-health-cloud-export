@@ -1,0 +1,10 @@
+{
+  "name": "huawei-health-web",
+  "private": true,
+  "scripts": {
+    "start": "python3 server.py"
+  },
+  "dependencies": {
+    "playwright": "^1.51.1"
+  }
+}

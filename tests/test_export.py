@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'skill'/'scripts'))
 import health as h
 import export as e
 

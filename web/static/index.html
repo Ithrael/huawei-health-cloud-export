@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>华为运动健康 · 本地连接</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <span class="mark" aria-hidden="true"></span>
+    <span>华为运动健康</span>
+    <span class="local">本地服务</span>
+  </header>
+  <main>
+    <aside class="summary" aria-labelledby="overview-title">
+      <h1 id="overview-title">健康数据<br>连接台</h1>
+      <p>登录自己的华为账号，通过 API 读取活动、睡眠、心率等云端记录。</p>
+      <dl>
+        <div><dt>账号</dt><dd id="account">未连接</dd></div>
+        <div><dt>自动续期</dt><dd id="renewal">等待登录</dd></div>
+        <div><dt>下次续期</dt><dd id="refresh-at">—</dd></div>
+      </dl>
+    </aside>
+    <section class="panel" aria-labelledby="panel-title">
+      <h2 id="panel-title">连接华为账号</h2>
+      <form id="login" method="post">
+        <p class="help">使用本人中国大陆手机号登录。需要验证时，请打开弹出的华为窗口。</p>
+        <label for="phone">华为账号手机号</label>
+        <input id="phone" type="tel" autocomplete="username" placeholder="中国大陆手机号" maxlength="16" required>
+        <label for="password">华为账号密码</label>
+        <input id="password" type="password" autocomplete="current-password" maxlength="1024" required>
+        <button type="submit">登录华为账号</button>
+      </form>
+      <button id="back" class="text-button" type="button" hidden>返回查询接口</button>
+      <div id="pending" hidden>
+        <p class="help" id="instructions">在华为窗口查看验证要求，并选择本人手机号获取短信。</p>
+        <button id="send" class="secondary" type="button" hidden>获取短信验证码</button>
+        <form id="verify" method="post" hidden>
+          <label for="code">短信验证码</label>
+          <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+          <button type="submit">验证并保存会话</button>
+        </form>
+        <button id="cancel" class="text-button" type="button">取消登录</button>
+      </div>
+      <div id="connected" hidden>
+        <p class="help">使用 API Key 查询当前账号。重新签发后，原 Key 会立即失效。</p>
+        <div class="api-route"><b>POST</b><code>/api/v1/health</code></div>
+        <div id="key-row" hidden>
+          <label for="api-key">API Key（仅显示本次）</label>
+          <div class="key-input">
+            <input id="api-key" type="text" readonly autocomplete="off" spellcheck="false">
+            <button id="copy" class="secondary" type="button">复制</button>
+          </div>
+        </div>
+        <details>
+          <summary>请求格式</summary>
+          <pre><code>Authorization: Bearer &lt;API Key&gt;
+Content-Type: application/json
+
+{"phone":"你的手机号","days":7,"types":[7,9,500044]}</code></pre>
+          <p class="help">省略 days 时读取最近 30 天。省略 types 时尝试全部已接入类型。</p>
+        </details>
+        <div class="actions">
+          <button id="rotate" class="secondary" type="button">重新签发 API Key</button>
+          <button id="reconnect" class="text-button" type="button">重新登录</button>
+        </div>
+      </div>
+      <p id="notice" role="status" aria-live="polite" hidden></p>
+    </section>
+  </main>
+</body>
+</html>

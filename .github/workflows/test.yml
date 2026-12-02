@@ -19,7 +19,7 @@ jobs:
       - name: Offline unit tests (no network, no credentials)
         run: python -m unittest discover -s tests -v
       - name: Syntax check
-        run: python -m compileall -q scripts tests
+        run: python -m compileall -q skill/scripts web/*.py tests
       - name: Guard against committed secrets or session caches
         run: |
           ! git ls-files | grep -E '(^|/)\.secrets/|(^|/)exports/|session-[0-9]+\.json$'
