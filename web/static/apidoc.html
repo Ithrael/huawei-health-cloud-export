@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>API 接入教程 · 华为运动健康 Web</title>
+  <link rel="stylesheet" href="apidoc.css">
+  <script src="apidoc.js" defer></script>
+</head>
+<body id="top">
+  <header class="masthead shell">
+    <div class="brand"><span class="mark" aria-hidden="true">+</span>华为运动健康 Web</div>
+    <a class="jump" href="#query">直接查看查询接口 ↓</a>
+  </header>
+
+  <main class="shell">
+    <div class="hero">
+      <div>
+        <h1>API 接入教程</h1>
+        <p>登录本人华为账号，完成短信验证，再用绑定手机号读取活动、睡眠和心率等云端记录。</p>
+      </div>
+      <dl class="key-guide">
+        <div><dt>管理密钥</dt><dd>服务启动时配置，用来登录和验证</dd></div>
+        <div><dt>查询 API Key</dt><dd>账号首次绑定时签发，用来读取数据</dd></div>
+      </dl>
+    </div>
+
+    <div class="doc-layout">
+      <nav class="contents" aria-label="教程目录">
+        <a href="#setup">开始前</a>
+        <ol>
+          <li><a href="#login">发起登录</a></li>
+          <li><a href="#status">查看验证状态</a></li>
+          <li><a href="#send">获取短信验证码</a></li>
+          <li><a href="#verify">提交验证码</a></li>
+          <li><a href="#query">按手机号查询</a></li>
+        </ol>
+        <a href="#errors">常见错误</a>
+      </nav>
+
+      <article aria-label="API 接入步骤">
+        <section id="setup" class="setup" aria-labelledby="setup-title">
+          <h2 id="setup-title">开始前</h2>
+          <p id="online-api" class="note" hidden>当前 API 基础地址为 <code></code>。把下面示例的请求路径接在这个地址后。</p>
+          <p>程序化登录需要以 <code>--api-port</code> 和 <code>--management-key-file</code> 启动服务。把示例中的方法、路径、请求头和 JSON 填入 HTTP 客户端。本机示例地址为 <code>http://127.0.0.1:8080</code>，从其他机器调用时使用部署的 HTTPS 地址。</p>
+          <details>
+            <summary>查看本机启动命令</summary>
+            <p>在仓库根目录运行。首次部署时生成一次管理密钥，重启时复用密钥文件。</p>
+            <pre class="terminal"><code>npm ci --prefix web
+(cd web &amp;&amp; npx playwright install chromium)
+(umask 077 &amp;&amp; set -C &amp;&amp; python3 -c 'import secrets; print(secrets.token_urlsafe(32))' &gt; "$HOME/.huawei-health-manager-key")
+python3 web/server.py --api-port 8080 \
+  --management-key-file "$HOME/.huawei-health-manager-key"</code></pre>
+          </details>
+          <p class="note">以本机 Web 模式启动时，可在默认端口 <code>127.0.0.1:8765</code> 完成登录与验证。拿到查询 API Key 后直接看<a href="#query">第 5 步</a>，查询请求也发往本机 Web 端口。</p>
+        </section>
+
+        <section id="login" class="step" aria-labelledby="login-title">
+          <h2 id="login-title"><span>01</span>发起登录</h2>
+          <p>提交本人中国大陆华为账号的手机号和密码。示例中的凭据均为占位值，请在调用程序中传入实际值，避免写入命令行或日志。</p>
+          <div class="examples">
+            <figure class="request">
+              <figcaption>HTTP 请求 <button type="button" class="copy" aria-label="复制登录请求">复制</button></figcaption>
+              <pre><code>POST /api/manage/start
+Authorization: Bearer &lt;管理密钥&gt;
+Content-Type: application/json
+
+{
+  "phone": "13800000000",
+  "password": "&lt;华为账号密码&gt;"
+}</code></pre>
+            </figure>
+            <figure>
+              <figcaption>响应示例 <code>200</code></figcaption>
+              <pre><code>{ "step": "waiting" }</code></pre>
+            </figure>
+          </div>
+          <p>如果返回 <code>waiting</code>，进入第 2 步。已经返回 <code>sms</code> 时，按第 2 步检查 <code>phone</code> 和 <code>canSend</code>。任一步返回 <code>connected</code> 时，按第 4 步保存 Key，再进入第 5 步。</p>
+        </section>
+
+        <section id="status" class="step" aria-labelledby="status-title">
+          <h2 id="status-title"><span>02</span>查看验证状态</h2>
+          <p>用 <code>POST</code> 查询本次登录进度。收到 <code>waiting</code> 时，可稍后再查。</p>
+          <div class="examples">
+            <figure class="request">
+              <figcaption>HTTP 请求 <button type="button" class="copy" aria-label="复制登录进度请求">复制</button></figcaption>
+              <pre><code>POST /api/manage/status
+Authorization: Bearer &lt;管理密钥&gt;
+Content-Type: application/json
+
+{}</code></pre>
+            </figure>
+            <figure>
+              <figcaption>响应示例 <code>200</code></figcaption>
+              <pre><code>{
+  "step": "sms",
+  "phone": "138******00",
+  "canSend": true
+}</code></pre>
+            </figure>
+          </div>
+          <p>收到 <code>sms</code> 后，核对掩码号码，等到 <code>canSend</code> 为 <code>true</code> 再请求短信。收到 <code>verification_required</code> 或遇到图形、设备验证时，改用本机 Web 登录页，在弹出的华为窗口完成验证。</p>
+        </section>
+
+        <section id="send" class="step" aria-labelledby="send-title">
+          <h2 id="send-title"><span>03</span>获取短信验证码</h2>
+          <p>向已核对的号码请求一次短信。请在本人手机上查看验证码。</p>
+          <div class="examples">
+            <figure class="request">
+              <figcaption>HTTP 请求 <button type="button" class="copy" aria-label="复制获取验证码请求">复制</button></figcaption>
+              <pre><code>POST /api/manage/send
+Authorization: Bearer &lt;管理密钥&gt;
+Content-Type: application/json
+
+{}</code></pre>
+            </figure>
+            <figure>
+              <figcaption>响应示例 <code>200</code></figcaption>
+              <pre><code>{
+  "step": "sms",
+  "phone": "138******00",
+  "canSend": false
+}</code></pre>
+            </figure>
+          </div>
+        </section>
+
+        <section id="verify" class="step" aria-labelledby="verify-title">
+          <h2 id="verify-title"><span>04</span>提交验证码</h2>
+          <p>将本人收到的 6 位数字填入 <code>code</code>，保留字符串格式和前导零。</p>
+          <div class="examples">
+            <figure class="request">
+              <figcaption>HTTP 请求 <button type="button" class="copy" aria-label="复制提交验证码请求">复制</button></figcaption>
+              <pre><code>POST /api/manage/verify
+Authorization: Bearer &lt;管理密钥&gt;
+Content-Type: application/json
+
+{ "code": "000001" }</code></pre>
+            </figure>
+            <figure>
+              <figcaption>首次绑定响应（节选） <code>200</code></figcaption>
+              <pre><code>{
+  "step": "connected",
+  "apiKey": "&lt;查询 API Key&gt;",
+  "account": {
+    "connected": true,
+    "phone": "138****0000"
+  }
+}</code></pre>
+            </figure>
+          </div>
+          <p>如果返回 <code>waiting</code>，回到第 2 步确认结果。如果仍为 <code>sms</code>，核对验证码及其有效期。收到 <code>connected</code> 后，保存首次绑定返回的 <code>apiKey</code>。同一账号重新登录时继续使用原 Key。</p>
+        </section>
+
+        <section id="query" class="step" aria-labelledby="query-title">
+          <h2 id="query-title"><span>05</span>按手机号查询</h2>
+          <p class="note">把 <code>Authorization</code> 里的 Bearer 值换为<strong>查询 API Key</strong>，并填写登录时绑定的完整手机号。</p>
+          <div class="examples">
+            <figure class="request">
+              <figcaption>HTTP 请求 <button type="button" class="copy" aria-label="复制健康数据查询请求">复制</button></figcaption>
+              <pre><code>POST /api/v1/health
+Authorization: Bearer &lt;查询 API Key&gt;
+Content-Type: application/json
+
+{
+  "phone": "13800000000",
+  "days": 7,
+  "types": [7, 9, 500044]
+}</code></pre>
+            </figure>
+            <figure>
+              <figcaption>响应结构（节选） <code>200</code></figcaption>
+              <pre><code>{
+  "manifest": {
+    "status": "partial",
+    "issues": []
+  },
+  "datasets": {
+    "7_HEART_RATE.json": {
+      "complete": true,
+      "records": []
+    }
+  },
+  "activity": {},
+  "interfaces": {}
+}</code></pre>
+            </figure>
+          </div>
+          <dl class="fields">
+            <div><dt><code>phone</code></dt><dd>必填字符串，支持 <code>+86</code> 前缀。</dd></div>
+            <div><dt><code>days</code></dt><dd>可选整数，1 至 90，默认 30。按 <code>Asia/Shanghai</code> 的自然日计算。</dd></div>
+            <div><dt><code>types</code></dt><dd>可选非空整数数组。<code>7</code> 为心率，<code>9</code> 为睡眠分期，<code>500044</code> 为 HRV。省略该字段时尝试所有已接入类型，常规汇总随请求返回。</dd></div>
+          </dl>
+          <p><code>datasets</code>、<code>activity</code> 和 <code>interfaces</code> 都以 JSON 文件名为键。心率记录见 <code>datasets["7_HEART_RATE.json"].records</code>，活动汇总见 <code>activity</code>，各接口的调用和响应见 <code>interfaces</code>。<code>manifest.status</code> 为 <code>partial</code> 时，通过 <code>manifest.issues</code> 和各数据集的 <code>complete</code> 检查覆盖范围。全量查询可能耗时数分钟。</p>
+        </section>
+
+        <section id="errors" class="step errors" aria-labelledby="errors-title">
+          <h2 id="errors-title">常见错误</h2>
+          <dl class="fields">
+            <div><dt><code>401</code> 密钥无效</dt><dd><code>invalid_management_key</code> 时检查服务启动所用的管理密钥。<code>invalid_api_key</code> 时检查用于查询的 Key。管理接口启用后，可用管理密钥请求 <code>POST /api/manage/rotate-key</code> 并提交 <code>{}</code> 更换查询 Key，旧 Key 立即失效。</dd></div>
+            <div><dt><code>404</code> 路径或手机号</dt><dd><code>not_found</code> 时检查端口和路径，并确认服务启用了管理 API。<code>account_not_found</code> 时检查查询手机号是否匹配当前绑定。</dd></div>
+            <div><dt><code>409</code> 或 <code>410</code> 登录中断</dt><dd><code>sms_unavailable</code> 时检查当前短信验证状态。<code>no_login</code> 或 <code>login_expired</code> 时重新发起登录。</dd></div>
+            <div><dt><code>503</code> 暂时不可用</dt><dd><code>reauth_required</code> 时重新登录本人账号。<code>query_in_progress</code> 时等当前操作结束再查询。<code>upstream_unavailable</code> 时稍后重试。</dd></div>
+          </dl>
+        </section>
+      </article>
+    </div>
+  </main>
+  <footer class="shell"><a href="#top">回到顶部 ↑</a></footer>
+  <p id="copy-status" class="visually-hidden" role="status"></p>
+</body>
+</html>

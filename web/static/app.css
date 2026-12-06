@@ -22,7 +22,7 @@ body { margin: 0; background: var(--page); color: var(--ink); }
 .mark { background: var(--accent); width: 1.75rem; height: 1.75rem; border-radius: .4rem; position: relative; }
 .mark::before, .mark::after { content: ""; position: absolute; inset: 46% 24%; background: white; border-radius: 2px; }
 .mark::after { transform: rotate(90deg); }
-.local { margin-left: auto; color: var(--muted); font-size: .875rem; font-weight: 500; }
+.local { margin-left: auto; color: var(--accent); font-size: .875rem; font-weight: 600; text-underline-offset: .2em; }
 main {
   display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1fr);
   margin-block: clamp(1.5rem, 7vh, 5rem); border-radius: 1.2rem; overflow: hidden;
@@ -53,7 +53,7 @@ button {
 }
 button:hover { background: var(--deep); }
 button:disabled { opacity: .55; cursor: wait; }
-button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 form > button { width: 100%; margin-top: 1.2rem; }
 .secondary { background: #e6f1e9; color: var(--deep); border-color: var(--line); }
 .secondary:hover { background: var(--mint); }

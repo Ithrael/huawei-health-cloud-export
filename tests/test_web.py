@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -116,3 +117,57 @@ class WebServiceTests(unittest.TestCase):
             self.service.refresh_due()
         self.assertEqual(self.service.status()['renewal'], 'reauth_required')
         upstream.assert_called_once()
+
+    def test_manual_refresh_runs_before_expiry_and_preserves_query_key(self):
+        key = self.login()['apiKey']
+        update = dict(self.session, accessToken='new-access', refreshToken='new-refresh')
+        with patch.object(web.health.Client, 'post', side_effect=[update, self.context]) as upstream:
+            result = self.service.refresh_now()
+        self.assertEqual(result['renewal'], 'ready')
+        self.assertNotIn('new-access', str(result))
+        self.assertEqual(self.service.saved()['apiKeyHash'], web.key_hash(key))
+        self.assertEqual([call.args[1].split('/')[-1] for call in upstream.call_args_list], ['refresh', 'query'])
+
+    def test_online_management_requires_its_own_key_and_excludes_session_import(self):
+        with patch.dict('sys.modules', {'service': web}):
+            from web.server import Handler
+
+        handler = object.__new__(Handler)
+        handler.path = '/api/manage/start'
+        handler.headers = {'Authorization': 'Bearer fixture-query-key'}
+        handler.server = SimpleNamespace(api_only=True, management_digest=web.key_hash('fixture-management-key'),
+                                         service=self.service)
+        handler.body = Mock(return_value={'phone': PHONE, 'password': 'fixture'})
+        handler.send_json = Mock()
+        with self.assertRaisesRegex(web.WebError, 'invalid_management_key'):
+            handler.route('POST')
+        handler.body.assert_not_called()
+        self.browser.step.return_value = {'step': 'sms', 'canSend': True}
+        handler.headers['Authorization'] = 'Bearer fixture-management-key'
+        handler.route('POST')
+        handler.send_json.assert_called_once_with(200, {'step': 'sms', 'canSend': True})
+        handler.path = '/api/manage/import-session'
+        with self.assertRaisesRegex(web.WebError, 'not_found'):
+            handler.route('POST')
+
+    def test_api_docs_are_available_on_web_and_api_ports(self):
+        with patch.dict('sys.modules', {'service': web}):
+            from web.server import Handler
+
+        handler = object.__new__(Handler)
+        handler.headers = {'Host': '127.0.0.1:8765'}
+        handler.respond = Mock()
+        for api_only in (False, True):
+            handler.server = SimpleNamespace(api_only=api_only, operator_only=False,
+                                             server_port=8765, management_digest=None)
+            for path, content_type in (('/apidoc', 'text/html'), ('/apidoc.css', 'text/css'),
+                                       ('/apidoc.js', 'text/javascript')):
+                with self.subTest(api_only=api_only, path=path):
+                    handler.path = path
+                    handler.route('GET')
+                    status, body, mime = handler.respond.call_args.args
+                    self.assertEqual((status, mime), (200, content_type + '; charset=utf-8'))
+                    self.assertTrue(body)
+        handler.path = '/'
+        with self.assertRaisesRegex(web.WebError, 'not_found'):
+            handler.route('GET')

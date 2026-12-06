@@ -3,6 +3,7 @@ const path = require("node:path");
 const readline = require("node:readline");
 
 const [moduleName, channel, mode] = process.argv.slice(2);
+const remote = mode === "headless";
 const { chromium } = require(moduleName);
 const helperPath = path.join(__dirname, "../skill/scripts/browser_step.js");
 const helper = new Function("return (" + fs.readFileSync(helperPath, "utf8") + ")")();
@@ -11,7 +12,7 @@ const officialOrigin = "https://id1.cloud.huawei.com";
 async function main() {
   const browser = await chromium.launch({
     channel: channel || undefined,
-    headless: mode === "check",
+    headless: remote || mode === "check",
     timeout: 15000
   });
   const reply = value => process.stdout.write(JSON.stringify(value) + "\n");
@@ -30,7 +31,24 @@ async function main() {
     };
     const exact = text => page.getByText(text, { exact: true }).filter({ visible: true });
     const sms = page.getByPlaceholder("短信验证码", { exact: true });
+    let maskedPhone;
+    let openedMethods = false;
+    let selectedMethod = false;
     let sendAttempted = false;
+
+    async function selectSmsMethod() {
+      if (selectedMethod || await sms.isVisible()) return;
+      const methods = exact("选择其他验证方式");
+      if (!openedMethods && await exact("需要验证您的身份").count() === 1 && await methods.count() === 1) {
+        openedMethods = true;
+        await methods.click();
+      }
+      const usePhone = exact("使用 " + maskedPhone);
+      if (await usePhone.count() === 1) {
+        await usePhone.click();
+        selectedMethod = true;
+      }
+    }
 
     async function inspect() {
       const flow = page.__huaweiHealthFlow;
@@ -50,9 +68,19 @@ async function main() {
         }
       }
       if (flow.session) return { session: await run({ action: "session" }) };
-      if (new URL(page.url()).origin === officialOrigin && await sms.isVisible()) {
+      if (new URL(page.url()).origin !== officialOrigin) return { step: "waiting" };
+      if (remote) await selectSmsMethod();
+      if (await sms.isVisible()) {
+        if (remote && await exact(maskedPhone).count() !== 1) {
+          return { step: "verification_required" };
+        }
         const send = exact("获取验证码");
-        return { step: "sms", canSend: !sendAttempted && await send.count() === 1 && await send.isEnabled() };
+        const state = { step: "sms", canSend: !sendAttempted && await send.count() === 1 && await send.isEnabled() };
+        if (remote) state.phone = maskedPhone;
+        return state;
+      }
+      if (remote && openedMethods && !selectedMethod && await exact("选择验证方式").count() === 1) {
+        return { step: "verification_required" };
       }
       return { step: "waiting" };
     }
@@ -61,6 +89,7 @@ async function main() {
       try {
         const input = JSON.parse(line);
         if (input.action === "start") {
+          maskedPhone = input.phone.slice(0, 3) + "******" + input.phone.slice(-2);
           await run({ action: "start" });
           await page.waitForURL(url => url.origin === officialOrigin, { timeout: 10000 });
           await run({ action: "credentials", account: input.phone, password: input.password });
@@ -78,7 +107,8 @@ async function main() {
           sendAttempted = true;
           await exact("获取验证码").click();
         } else if (input.action === "verify") {
-          if (new URL(page.url()).origin !== officialOrigin || !await sms.isVisible()) {
+          if (new URL(page.url()).origin !== officialOrigin || !await sms.isVisible() ||
+              (remote && (!sendAttempted || await exact(maskedPhone).count() !== 1))) {
             reply({ error: "sms_unavailable" });
             continue;
           }

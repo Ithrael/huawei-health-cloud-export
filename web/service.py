@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import json
+from functools import lru_cache
 from pathlib import Path
 import re
 import secrets
@@ -36,6 +37,33 @@ def phone_number(value):
 
 def key_hash(key):
     return hashlib.sha256(key.encode()).hexdigest()
+
+
+@lru_cache(maxsize=1)
+def query_types():
+    definitions = json.loads((health.ROOT / 'references/type-mapping.json').read_text())['types']
+    return {item['typeId'] for item in definitions} | CORE.keys()
+
+
+def query_parameters(body):
+    phone = phone_number(body.get('phone'))
+    days = body.get('days', 30)
+    if type(days) is not int or not 1 <= days <= 90:
+        raise WebError(400, 'invalid_days')
+    selected = body.get('types')
+    if selected is not None and (not isinstance(selected, list) or not selected
+                                 or any(type(i) is not int or i not in query_types() for i in selected)):
+        raise WebError(400, 'invalid_types')
+    return phone, days, set(selected) if selected else None
+
+
+def read_health(client, *, days, selected):
+    with tempfile.TemporaryDirectory(prefix='hh-query-') as temporary:
+        output = Path(temporary)
+        result = {'manifest': export(client, output, days=days, selected=selected)}
+        for folder in ('datasets', 'activity', 'interfaces'):
+            result[folder] = {p.name: json.loads(p.read_text()) for p in sorted((output / folder).glob('*.json'))}
+        return result
 
 
 class Browser:
@@ -237,16 +265,43 @@ class Service:
             if self.renewal == 'retrying' or expires <= (time.time() + MARGIN) * 1000:
                 client = health.Client(self.path)
                 if expires <= (time.time() + MARGIN) * 1000:
-                    client.refresh()
-                    updated = int(client.session['accessTokenExpireTime'])
-                    if updated <= max(expires, (time.time() + MARGIN) * 1000):
-                        raise health.HealthError('Refresh did not extend expiry')
+                    self.refresh_access(client, previous_expiry=expires)
                 client.ready()
                 self.renewal = 'ready'
         except health.HealthError as error:
             self.upstream_error(error)
         except (OSError, ValueError, KeyError, TypeError):
             self.renewal = 'reauth_required'
+
+    def refresh_access(self, client, previous_expiry=0):
+        client.refresh()
+        updated = int(client.session['accessTokenExpireTime'])
+        if updated <= max(previous_expiry, (time.time() + MARGIN) * 1000):
+            raise health.HealthError('Refresh returned an unusable expiry')
+
+    def refresh_now(self):
+        if not self.session_lock.acquire(blocking=False):
+            raise WebError(503, 'query_in_progress')
+        try:
+            if not self.path.exists():
+                raise WebError(409, 'no_account')
+            if self.renewal == 'reauth_required':
+                raise WebError(503, 'reauth_required')
+            if time.time() < self.refresh_retry_at:
+                raise WebError(503, 'upstream_unavailable')
+            try:
+                client = health.Client(self.path)
+                self.refresh_access(client)
+                client.ready()
+            except health.HealthError as error:
+                self.upstream_error(error)
+                code = 'reauth_required' if self.renewal == 'reauth_required' else 'upstream_unavailable'
+                raise WebError(503, code) from None
+            self.renewal = 'ready'
+            self.refresh_retry_at = 0
+            return self.status()
+        finally:
+            self.session_lock.release()
 
     def upstream_error(self, error):
         message = str(error)
@@ -260,17 +315,7 @@ class Service:
         saved = self.saved()
         if not saved or not hmac.compare_digest(saved['apiKeyHash'], key_hash(key)):
             raise WebError(401, 'invalid_api_key')
-        phone = phone_number(body.get('phone'))
-        days = body.get('days', 30)
-        if type(days) is not int or not 1 <= days <= 90:
-            raise WebError(400, 'invalid_days')
-        selected = body.get('types')
-        if selected is not None:
-            known = json.loads((health.ROOT / 'references/type-mapping.json').read_text())['types']
-            valid = {entry['typeId'] for entry in known} | CORE.keys()
-            if (not isinstance(selected, list) or not selected
-                    or any(type(kind) is not int or kind not in valid for kind in selected)):
-                raise WebError(400, 'invalid_types')
+        phone, days, selected = query_parameters(body)
         if not self.session_lock.acquire(blocking=False):
             raise WebError(503, 'query_in_progress')
         try:
@@ -284,25 +329,19 @@ class Service:
                 raise WebError(503, 'reauth_required')
             if self.renewal == 'retrying' and time.time() < self.refresh_retry_at:
                 raise WebError(503, 'upstream_unavailable')
-            with tempfile.TemporaryDirectory(prefix='hh-query-') as temporary:
-                output = Path(temporary)
-                try:
-                    manifest = export(health.Client(self.path), output, days=days,
-                                      selected=set(selected) if selected else None)
-                except health.HealthError as error:
-                    self.upstream_error(error)
-                    raise WebError(503, 'upstream_unavailable') from None
-                if manifest['stoppedOnAuthOrRateLimit']:
-                    for issue in manifest['issues']:
-                        if issue['error'].startswith(('HTTP 401', 'HTTP 403', 'HTTP 429')):
-                            self.upstream_error(issue['error'])
-                            break
-                elif self.renewal == 'retrying':
-                    self.renewal = 'ready'
-                result = {'manifest': manifest}
-                for folder in ('datasets', 'activity', 'interfaces'):
-                    result[folder] = {p.name: json.loads(p.read_text())
-                                      for p in sorted((output / folder).glob('*.json'))}
-                return private_copy(result)
+            try:
+                result = read_health(health.Client(self.path), days=days, selected=selected)
+            except health.HealthError as error:
+                self.upstream_error(error)
+                raise WebError(503, 'upstream_unavailable') from None
+            manifest = result['manifest']
+            if manifest['stoppedOnAuthOrRateLimit']:
+                for issue in manifest['issues']:
+                    if issue['error'].startswith(('HTTP 401', 'HTTP 403', 'HTTP 429')):
+                        self.upstream_error(issue['error'])
+                        break
+            elif self.renewal == 'retrying':
+                self.renewal = 'ready'
+            return private_copy(result)
         finally:
             self.session_lock.release()

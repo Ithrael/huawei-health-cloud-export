@@ -3,14 +3,16 @@
 import argparse
 from contextlib import ExitStack
 import fcntl
+import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import re
 import signal
 import threading
 from urllib.parse import urlsplit
 
-from service import Browser, Service, WebError, health
+from service import Browser, Service, WebError, health, key_hash
 
 STATIC = Path(__file__).with_name('static')
 ASSETS = {
@@ -18,7 +20,13 @@ ASSETS = {
     '/app.css': ('app.css', 'text/css'),
     '/app.js': ('app.js', 'text/javascript'),
 }
+DOC_ASSETS = {
+    '/apidoc': ('apidoc.html', 'text/html'),
+    '/apidoc.css': ('apidoc.css', 'text/css'),
+    '/apidoc.js': ('apidoc.js', 'text/javascript'),
+}
 LOGIN_ACTIONS = {'start', 'status', 'send', 'verify', 'cancel'}
+MANAGEMENT_ACTIONS = LOGIN_ACTIONS | {'refresh', 'rotate-key'}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -63,6 +71,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def route(self, method):
         path = urlsplit(self.path).path
+        if not self.server.api_only:
+            host = f'127.0.0.1:{self.server.server_port}'
+            if self.headers.get('Host') != host:
+                raise WebError(403, 'invalid_host')
+        if method == 'GET' and not self.server.operator_only:
+            asset = DOC_ASSETS.get(path)
+            if not self.server.api_only and not asset:
+                asset = ASSETS.get(path)
+            if asset:
+                name, content_type = asset
+                self.respond(200, (STATIC / name).read_bytes(), content_type + '; charset=utf-8')
+                return
         if self.server.api_only:
             if method == 'GET' and path == '/healthz':
                 self.send_json(200, {'status': 'ok'})
@@ -70,15 +90,20 @@ class Handler(BaseHTTPRequestHandler):
             if method == 'POST' and path == '/api/v1/health':
                 self.query()
                 return
+            action = path.removeprefix('/api/manage/')
+            if (self.server.management_digest and path.startswith('/api/manage/')
+                    and ((method == 'GET' and action == 'status')
+                         or (method == 'POST' and action in MANAGEMENT_ACTIONS))):
+                key = self.bearer('invalid_management_key')
+                if not hmac.compare_digest(self.server.management_digest, key_hash(key)):
+                    raise WebError(401, 'invalid_management_key')
+                if method == 'GET':
+                    self.send_json(200, self.server.service.status())
+                else:
+                    self.manage(action, self.body())
+                return
             raise WebError(404, 'not_found')
-        host = f'127.0.0.1:{self.server.server_port}'
-        if self.headers.get('Host') != host:
-            raise WebError(403, 'invalid_host')
         service = self.server.service
-        if method == 'GET' and path in ASSETS and not self.server.operator_only:
-            name, content_type = ASSETS[path]
-            self.respond(200, (STATIC / name).read_bytes(), content_type + '; charset=utf-8')
-            return
         if method == 'GET' and path == '/api/manage/status':
             self.send_json(200, service.status())
             return
@@ -89,23 +114,36 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get('Origin') != f'http://{host}':
                 raise WebError(403, 'invalid_origin')
             action = path.removeprefix('/api/manage/')
-            if action in LOGIN_ACTIONS and not self.server.operator_only:
-                self.send_json(200, service.login(action, self.body()))
+            if action in LOGIN_ACTIONS | {'refresh'} and not self.server.operator_only:
+                self.manage(action, self.body())
                 return
             if action == 'import-session' and self.server.operator_only:
                 self.send_json(200, service.import_web_session(self.body()))
                 return
             if action == 'rotate-key':
-                self.body()
-                self.send_json(200, service.rotate_key())
+                self.manage(action, self.body())
                 return
         raise WebError(404, 'not_found')
 
-    def query(self):
+    def bearer(self, error):
         scheme, _, key = self.headers.get('Authorization', '').partition(' ')
         if scheme.lower() != 'bearer' or not key or len(key) > 128:
-            raise WebError(401, 'invalid_api_key')
+            raise WebError(401, error)
+        return key
+
+    def query(self):
+        key = self.bearer('invalid_api_key')
         self.send_json(200, self.server.service.query(key, self.body()))
+
+    def manage(self, action, body):
+        service = self.server.service
+        if action == 'refresh':
+            result = service.refresh_now()
+        elif action == 'rotate-key':
+            result = service.rotate_key()
+        else:
+            result = service.login(action, body)
+        self.send_json(200, result)
 
     def dispatch(self, method):
         try:
@@ -135,11 +173,12 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads = False
 
-    def __init__(self, port, service, *, api_only=False, operator_only=False):
+    def __init__(self, port, service, *, api_only=False, operator_only=False, management_digest=None):
         super().__init__(('0.0.0.0' if api_only else '127.0.0.1', port), Handler)
         self.service = service
         self.api_only = api_only
         self.operator_only = operator_only
+        self.management_digest = management_digest
 
 
 def stop_on_signal(*_):
@@ -150,6 +189,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--api-port', type=int, help='Serve the API on this port and restrict the loopback listener to operator commands')
+    parser.add_argument('--management-key-file', type=Path, help='Enable remote login and renewal using a separate bearer key')
     parser.add_argument('--state-dir', type=Path, default=Path.home() / '.huawei-health-web')
     parser.add_argument('--playwright-module', default='playwright')
     parser.add_argument('--browser-channel', default='')
@@ -159,6 +199,13 @@ def main():
         Browser(args.playwright_module, args.browser_channel, 'check').close()
         print('Playwright 浏览器和登录 helper 已加载。')
         return
+    management_digest = None
+    if args.management_key_file:
+        key = args.management_key_file.read_text().strip()
+        if args.api_port is None or not re.fullmatch(r'[A-Za-z0-9_-]{32,128}', key):
+            parser.error('Management key must be 32–128 URL-safe characters and requires --api-port')
+        management_digest = key_hash(key)
+        del key
     directory = args.state_dir.expanduser().resolve()
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     directory.chmod(0o700)
@@ -169,11 +216,13 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise SystemExit('该状态目录已有 Web 服务运行。') from None
-        service = Service(directory, lambda: Browser(args.playwright_module, args.browser_channel))
+        mode = 'headless' if management_digest else 'login'
+        service = Service(directory, lambda: Browser(args.playwright_module, args.browser_channel, mode))
         with ExitStack() as stack:
             server = stack.enter_context(Server(args.port, service, operator_only=args.api_port is not None))
             if args.api_port is not None:
-                public = stack.enter_context(Server(args.api_port, service, api_only=True))
+                public = stack.enter_context(Server(args.api_port, service, api_only=True,
+                                                    management_digest=management_digest))
                 threading.Thread(target=public.serve_forever, daemon=True).start()
                 stack.callback(public.shutdown)
             stop = threading.Event()

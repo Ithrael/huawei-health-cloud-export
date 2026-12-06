@@ -2,6 +2,10 @@
 
 在本机连接一个本人中国大陆华为账号。登录名使用账号手机号，API Key 只授权查询该手机号对应的健康数据。
 
+启动服务后可打开 [API 接入教程](http://127.0.0.1:8765/apidoc)，查看登录、短信验证和按手机号查询的完整请求示例。使用独立 API 端口时，在该端口访问 `/apidoc`。
+
+多人在同一个网站自助使用时，请使用另一个 Web 入口。该入口使用 MySQL 保存独立账号会话，部署和接口见[多用户部署](multi-user.md)。
+
 ## 本机部署
 
 需要 macOS 或 Linux、Python 3.10+、Node.js 20+、npm 和可打开窗口的桌面环境。在仓库根目录安装 Web 依赖：
@@ -56,3 +60,28 @@ curl --fail-with-body --max-time 300 \
 ## 接口来源
 
 Web 查询复用 [Python 导出器](../skill/scripts/export.py) 和[既有接口清单](../skill/references/api-catalog.json)，沿用 APK 17.0.10.300 的[来源与实测记录](../skill/references/apk-provenance.json)。
+
+## 通过 API 管理登录
+
+需要在本机用程序操作时，可启动无窗口浏览器和独立的 API 端口：
+
+```sh
+(cd web && npx playwright install chromium)
+(umask 077 && python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > "$HOME/.huawei-health-manager-key")
+python3 web/server.py --api-port 8080 --management-key-file "$HOME/.huawei-health-manager-key"
+```
+
+上例的密钥生成命令只需运行一次。API 端口可接受其他机器的连接，经网络调用时使用 HTTPS 入口。管理接口使用 `Authorization: Bearer <管理密钥>`。POST 请求使用 `Content-Type: application/json`。
+
+| 接口 | 请求与结果 |
+| --- | --- |
+| `POST /api/manage/start` | 提交 `phone` 和 `password`。 |
+| `POST /api/manage/status` | 提交 `{}` 查询当前登录进度，`step=sms` 表示已进入短信验证。 |
+| `POST /api/manage/send` | `canSend=true` 时提交 `{}` 向掩码号码请求一次短信。 |
+| `POST /api/manage/verify` | 提交字符串 `code`。`step=connected` 表示完成，首次绑定返回 `apiKey`。 |
+| `GET /api/manage/status` | 查看账号状态和访问令牌到期时间。 |
+| `POST /api/manage/refresh` | 提交 `{}` 手动刷新华为访问令牌，返回更新后的账号状态。 |
+| `POST /api/manage/cancel` | 提交 `{}` 取消本次登录。 |
+| `POST /api/manage/rotate-key` | 提交 `{}` 更换和返回查询用的 API Key。 |
+
+`POST /api/v1/health` 使用登录后签发的 **查询 API Key**。华为访问令牌和刷新令牌保存在服务端。无窗口流程只处理与登录手机号匹配的短信验证，遇到图形或设备验证时，可使用本机 Web 页面完成官方验证。

@@ -58,18 +58,23 @@ def private_json(path, value):
             temporary.unlink()
 
 
-def import_session(path, value):
+def validated_session(value):
     required = ('uid', 'accessToken', 'refreshToken', 'accessTokenExpireTime')
     if not isinstance(value, dict) or not all(value.get(k) for k in required):
         raise HealthError('Missing successful-session fields')
     expiry = int(value['accessTokenExpireTime'])
     if expiry <= int(time.time()*1000):
         raise HealthError('Access token already expired; complete a new login')
-    if path.exists() and str(json.loads(path.read_text()).get('uid')) != str(value['uid']):
-        raise HealthError('Cache belongs to another account; use a new session path')
     allowed = (*required, 'timeStamp', 'siteId', 'nationalCode', 'srvNationalCode')
     saved = {k:value[k] for k in allowed if value.get(k) is not None}
     saved.update(appId=APP, appVersion=VERSION)
+    return saved
+
+
+def import_session(path, value):
+    saved = validated_session(value)
+    if path.exists() and str(json.loads(path.read_text()).get('uid')) != str(saved['uid']):
+        raise HealthError('Cache belongs to another account; use a new session path')
     private_json(path, saved)
 
 
@@ -83,6 +88,12 @@ class Client:
         self.path = Path(path)
         self.session = json.loads(self.path.read_text())
 
+    def save(self):
+        private_json(self.path, self.session)
+
+    def read_response(self, response):
+        return json.load(response)
+
     def post(self, host, path, body):
         if host == AUTH:
             allowed = path in {'/commonAbility/userAccessToken/refresh', '/commonAbility/userAccessToken/query'}
@@ -95,10 +106,10 @@ class Client:
         request = urllib.request.Request(host+path, data=json.dumps(body).encode(), headers=headers, method='POST')
         try:
             with urllib.request.build_opener(NoRedirect).open(request, timeout=25) as response:
-                value = json.load(response)
+                value = self.read_response(response)
         except urllib.error.HTTPError as error:
             raise HealthError(f'HTTP {error.code} at {path}') from None
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, UnicodeDecodeError):
             raise HealthError(f'Network or JSON failure at {path}') from None
         if not isinstance(value, dict) or value.get('resultCode') != 0:
             code = value.get('resultCode', 'missing') if isinstance(value, dict) else 'missing'
@@ -119,7 +130,7 @@ class Client:
             if value.get(key) is not None:
                 self.session[key] = value[key]
         self.session['appVersion'] = VERSION
-        private_json(self.path, self.session)
+        self.save()
 
     def ready(self):
         if int(self.session['accessTokenExpireTime']) <= int(time.time()*1000)+120000:
@@ -133,7 +144,7 @@ class Client:
         for key in ('siteId','nationalCode','srvNationalCode'):
             if context.get(key) is not None:
                 self.session[key] = context[key]
-        private_json(self.path, self.session)
+        self.save()
 
     def query(self, path, params):
         if path not in read_paths():

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>我的运动健康</title>
+  <link rel="stylesheet" href="public.css">
+  <script src="public.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true"><defs>
+    <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-8 5 16 3-8h4"/></symbol>
+    <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></symbol>
+    <symbol id="key" viewBox="0 0 24 24"><circle cx="8" cy="9" r="4.5"/><path d="m11 12 8 8m-4-4 2-2m0 4 2-2"/></symbol>
+    <symbol id="shoe" viewBox="0 0 24 24"><path d="m4 14 5-1 2-5 3 1 1 4 4 2a2 2 0 0 1 1 2v2H4a2 2 0 0 1 0-5Zm8-2 2 1m-3 1 2 1"/></symbol>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M20 5a5 5 0 0 0-7 0l-1 1-1-1a5 5 0 0 0-7 7l8 8 8-8a5 5 0 0 0 0-7Z"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20 15A8 8 0 0 1 9 4a9 9 0 1 0 11 11Zm-2-11v5m-2.5-2.5h5"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="download-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  </defs></svg>
+
+  <header class="topbar shell">
+    <div class="brand"><span class="brand-mark"><svg aria-hidden="true"><use href="#pulse"/></svg></span><span>运动健康</span><span class="brand-subtitle">华为健康数据</span></div>
+    <span id="account" class="account-status" data-status="idle">账号未连接</span>
+  </header>
+
+  <main class="shell">
+    <div class="page-heading">
+      <h1>我的运动健康</h1>
+      <p>连接本人华为账号，获取专属 API Key，查询与手机号绑定的健康数据。</p>
+    </div>
+
+    <div class="dashboard">
+      <section class="panel flow-panel" aria-labelledby="panel-title">
+        <header class="panel-heading">
+          <span class="metric-icon orange"><svg aria-hidden="true"><use id="flow-icon" href="#person"/></svg></span>
+          <h2 id="panel-title" tabindex="-1">连接华为账号</h2>
+        </header>
+
+        <div id="entry">
+          <div class="entry-switch" role="group" aria-label="连接方式">
+            <button id="choose-login" type="button" aria-pressed="true">手机号登录</button>
+            <button id="choose-key" type="button" aria-pressed="false">使用已有 API Key</button>
+          </div>
+          <form id="login" method="post">
+            <label for="phone">华为账号手机号</label>
+            <input id="phone" type="tel" autocomplete="username" placeholder="中国大陆手机号" maxlength="16" required>
+            <label for="password">华为账号密码</label>
+            <input id="password" type="password" autocomplete="current-password" placeholder="输入账号密码" maxlength="1024" required>
+            <button class="primary" type="submit">登录华为账号 <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          </form>
+          <form id="reuse-form" method="post" hidden>
+            <label for="bound-phone">已绑定手机号</label>
+            <input id="bound-phone" type="tel" autocomplete="off" placeholder="输入与 Key 对应的手机号" maxlength="16" required>
+            <label for="saved-key">已有查询 API Key</label>
+            <input id="saved-key" type="password" autocomplete="off" placeholder="输入以 hh_ 开头的查询 Key" spellcheck="false" maxlength="46" required>
+            <button class="primary" type="submit">进入查询 <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          </form>
+        </div>
+
+        <div id="pending" hidden>
+          <p class="help" id="instructions" role="status">正在等待华为返回验证状态。</p>
+          <button id="send" class="primary" type="button" hidden>获取短信验证码 <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <form id="verify" method="post" hidden>
+            <label for="code">短信验证码</label>
+            <input id="code" class="otp" inputmode="numeric" autocomplete="one-time-code" placeholder="输入 6 位数字" maxlength="6" pattern="[0-9]{6}" required>
+            <button class="primary" type="submit">提交验证码 <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          </form>
+          <button id="cancel" class="text-button" type="button">取消登录</button>
+        </div>
+
+        <div id="connected" hidden>
+          <label id="key-label" for="api-key">查询 API Key</label>
+          <div class="key-input">
+            <input id="api-key" type="password" readonly autocomplete="off" spellcheck="false">
+            <button id="show-key" class="secondary" type="button" aria-pressed="false">显示</button>
+            <button id="copy" class="secondary" type="button">复制 Key</button>
+          </div>
+          <p id="key-help" class="help">请保存本次签发的 Key。再次通过华为验证登录会换发新 Key。</p>
+          <form id="query" class="query-form" method="post">
+            <div class="query-grid">
+              <div class="query-phone"><label for="query-phone">绑定手机号</label><input id="query-phone" type="tel" readonly></div>
+              <div><label for="days">查询天数</label><input id="days" type="number" min="1" max="90" value="7" required></div>
+              <div><label for="types">查询指标</label><select id="types"><option value="common">常用指标</option><option value="all">全部已接入指标</option></select></div>
+            </div>
+            <button class="primary" type="submit">读取健康数据 <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          </form>
+          <details class="api-example">
+            <summary>查看 API 请求格式</summary>
+            <pre><code>POST <span id="query-path">/api/v1/health</span>
+Authorization: Bearer &lt;查询 API Key&gt;
+Content-Type: application/json
+
+{"phone":"绑定手机号","days":7,"types":[7,9,500044]}</code></pre>
+          </details>
+          <button id="reset" class="text-button" type="button">清除此页凭据</button>
+        </div>
+        <p id="notice" class="notice" role="status"></p>
+      </section>
+
+      <aside class="side-stack" aria-label="连接进度与查询结果">
+        <section class="panel progress-panel" aria-labelledby="progress-title">
+          <h2 id="progress-title">连接进度</h2>
+          <div class="progress-layout" id="progress" data-step="1" data-reuse="false">
+            <div class="orbits" aria-hidden="true">
+              <svg viewBox="0 0 200 200" class="rings">
+                <circle class="ring-track orange" cx="100" cy="100" r="90"/>
+                <circle class="ring-track gold" cx="100" cy="100" r="74"/>
+                <circle class="ring-track blue" cx="100" cy="100" r="58"/>
+                <circle class="ring-arc orange" cx="100" cy="100" r="90" pathLength="100"/>
+                <circle class="ring-arc gold" cx="100" cy="100" r="74" pathLength="100"/>
+                <circle class="ring-arc blue" cx="100" cy="100" r="58" pathLength="100"/>
+              </svg>
+              <div class="orbit-label"><svg><use href="#pulse"/></svg><div><strong id="progress-number">01</strong><span> / 03</span></div></div>
+            </div>
+            <ol class="step-list">
+              <li id="stage-1" aria-current="step"><i class="dot orange" aria-hidden="true"></i><div>账号登录<small>输入本人手机号和密码</small></div></li>
+              <li id="stage-2"><i class="dot gold" aria-hidden="true"></i><div>短信验证<small>获取并提交验证码</small></div></li>
+              <li id="stage-3"><i class="dot blue" aria-hidden="true"></i><div>查询数据<small>使用绑定手机号的 API Key</small></div></li>
+            </ol>
+          </div>
+        </section>
+
+        <section id="available" class="panel data-panel" aria-labelledby="data-title">
+          <h2 id="data-title">可查询的健康数据</h2>
+          <ul class="data-list">
+            <li><span class="metric-icon orange"><svg aria-hidden="true"><use href="#shoe"/></svg></span>活动汇总</li>
+            <li><span class="metric-icon pink"><svg aria-hidden="true"><use href="#heart"/></svg></span>心率</li>
+            <li><span class="metric-icon lavender"><svg aria-hidden="true"><use href="#moon"/></svg></span>睡眠分期</li>
+            <li><span class="metric-icon rose"><svg aria-hidden="true"><use href="#pulse"/></svg></span>HRV</li>
+          </ul>
+        </section>
+
+        <section id="results" class="panel data-panel" aria-labelledby="result-title" hidden>
+          <header class="panel-heading result-heading"><h2 id="result-title">本次查询</h2><span id="coverage" class="coverage"></span></header>
+          <p id="result-range" class="help"></p>
+          <dl class="result-counts"><div><dt>返回数据集</dt><dd id="datasets-count">0</dd></div><div><dt>读取问题</dt><dd id="issues-count">0</dd></div></dl>
+          <a id="download" class="secondary download" download="huawei-health.json"><svg aria-hidden="true"><use href="#download-icon"/></svg>下载 JSON</a>
+        </section>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
