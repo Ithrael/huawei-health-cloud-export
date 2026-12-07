@@ -111,11 +111,14 @@ def main():
     parser.add_argument('--queries', type=int, default=12)
     parser.add_argument('--browser-channel', default='')
     parser.add_argument('--trusted-proxy', default=os.environ.get('HH_TRUSTED_PROXY'))
+    parser.add_argument('--trusted-proxy-count', type=int, default=os.environ.get('HH_TRUSTED_PROXY_COUNT', '1'))
     parser.add_argument('--no-renewal', action='store_true')
     parser.add_argument('--migrate', action='store_true')
     args = parser.parse_args()
     if not 1 <= args.browsers <= 32 or not 1 <= args.queries <= 64:
         parser.error('browsers must be 1–32 and queries must be 1–64')
+    if args.trusted_proxy_count < 1:
+        parser.error('trusted-proxy-count must be at least 1')
     logging.basicConfig(level=logging.INFO, format='%(levelname)s %(name)s %(message)s')
     try:
         store = production_store()
@@ -133,7 +136,8 @@ def main():
                         browsers=args.browsers, queries=args.queries)
     proxy = {}
     if args.trusted_proxy:
-        proxy.update(trusted_proxy=args.trusted_proxy, trusted_proxy_headers={'x-forwarded-for', 'x-forwarded-proto'})
+        proxy.update(trusted_proxy=args.trusted_proxy, trusted_proxy_count=args.trusted_proxy_count,
+                     trusted_proxy_headers={'x-forwarded-for', 'x-forwarded-proto'})
     server = create_server(Application(accounts, args.profile), host=args.bind, port=args.port,
                            threads=args.queries + args.browsers + 8, connection_limit=256, backlog=128,
                            channel_timeout=265, max_request_body_size=MAX_BODY, max_request_header_size=8192,

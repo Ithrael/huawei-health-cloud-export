@@ -20,6 +20,7 @@
 | `HH_SESSION_KEY_FILE` | 只读挂载的 32 字节随机密钥文件，使用 64 个十六进制字符编码。所有副本和重启复用同一密钥 |
 | `HH_DB_POOL` | 每进程数据库池上限，默认 `12` |
 | `HH_TRUSTED_PROXY` | 可信 HTTPS 网关的源 IP，用于接收真实客户端 IP 和协议 |
+| `HH_TRUSTED_PROXY_COUNT` | 在 `X-Forwarded-For` 中可信的代理数，默认 `1`。ALB 和 Istio 都追加地址时设为 `2` |
 
 在 Secret 管理器中生成并备份会话加密密钥，限制文件及数据库的访问。迁移与日常服务可使用各自的数据库账号。迁移需要在目标库创建 `hh_accounts` 和 `hh_rate_limits`，日常服务需要这两张表的 `SELECT`、`INSERT`、`UPDATE`、`DELETE` 权限。
 
@@ -38,6 +39,8 @@ python3 web/public.py --port 8080
 ```
 
 将公网 HTTPS 路由转发到服务，限制后端端口只接受网关访问。配置网关覆盖客户端可提交的转发头，向后端提供 `X-Forwarded-For` 和 `X-Forwarded-Proto`。把查询路由的超时设为至少 250 秒。`GET /healthz` 用于存活探测，`GET /readyz` 检查数据库和表。现有单账号实例独立运行。其私有会话文件不会自动导入，迁移用户可在新网站重新验证登录。
+
+如果阿里云 ALB 终止 TLS 后通过 HTTP 转发给 Istio，可在两个 ALB 监听器上启用 `X-Forwarded-Port`。将 Istio 的入口端口限制为 ALB 可达。HTTPRoute 只把端口标记为 `443` 的请求转发给应用，同时覆盖 `X-Forwarded-Proto` 为 `https`。端口 `80` 的页面请求可跳转到 HTTPS。后端只允许 Istio 网关 Pod 连接时可以配置 `HH_TRUSTED_PROXY=*`。
 
 ## 逐账号自动续期
 
