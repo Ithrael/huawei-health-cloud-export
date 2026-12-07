@@ -33,9 +33,16 @@ def production_store():
     if socket_path:
         settings.update(unix_socket=socket_path)
     else:
-        context = ssl.create_default_context(cafile=os.environ.get('HH_DB_CA_FILE'))
-        context.minimum_version = ssl.TLSVersion.TLSv1_2
-        settings.update(host=os.environ['HH_DB_HOST'], port=int(os.environ.get('HH_DB_PORT', '3306')), ssl=context)
+        settings.update(host=os.environ['HH_DB_HOST'], port=int(os.environ.get('HH_DB_PORT', '3306')))
+        tls = os.environ.get('HH_DB_TLS', 'required')
+        if tls == 'disabled':
+            settings['ssl_disabled'] = True
+        elif tls == 'required':
+            context = ssl.create_default_context(cafile=os.environ.get('HH_DB_CA_FILE'))
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
+            settings['ssl'] = context
+        else:
+            raise ValueError('HH_DB_TLS must be required or disabled')
 
     pool_size = int(os.environ.get('HH_DB_POOL', '12'))
     if not 1 <= pool_size <= 64:

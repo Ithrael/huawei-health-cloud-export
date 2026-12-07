@@ -1,8 +1,10 @@
 from contextlib import contextmanager
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import time
 import unittest
 from unittest.mock import Mock, patch
@@ -12,9 +14,35 @@ with patch.object(sys, 'path', [str(Path(__file__).resolve().parents[1] / 'web')
     import accounts
     import public
     from service import WebError
+    from store import production_store
 
 
 PHONES = ('13800000001', '13800000002')
+
+
+class DatabaseTransportTests(unittest.TestCase):
+    def test_tls_defaults_to_required_and_can_be_disabled_explicitly(self):
+        driver = Mock()
+        with TemporaryDirectory() as temporary:
+            password = Path(temporary) / 'password'
+            session_key = Path(temporary) / 'key'
+            password.write_text('fixture-only')
+            session_key.write_text('00' * 32)
+            env = {'HH_DB_HOST': 'db.example.test', 'HH_DB_NAME': 'huawei', 'HH_DB_USER': 'fixture',
+                   'HH_DB_PASSWORD_FILE': str(password), 'HH_SESSION_KEY_FILE': str(session_key)}
+            with patch.dict(os.environ, env, clear=True), patch.dict(sys.modules, pymysql=driver), \
+                    patch('store.MySQLStore') as store, patch('store.ssl.create_default_context') as tls:
+                production_store()
+                store.call_args.args[0]()
+                self.assertIs(driver.connect.call_args.kwargs['ssl'], tls.return_value)
+                self.assertNotIn('ssl_disabled', driver.connect.call_args.kwargs)
+
+                os.environ['HH_DB_TLS'] = 'disabled'
+                production_store()
+                store.call_args.args[0]()
+                self.assertTrue(driver.connect.call_args.kwargs['ssl_disabled'])
+                self.assertNotIn('ssl', driver.connect.call_args.kwargs)
+                tls.assert_called_once()
 
 
 class FakeStore:

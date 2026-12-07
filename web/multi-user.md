@@ -6,16 +6,17 @@
 
 ## 部署
 
-需要 MySQL 8.0 或更新版本的 InnoDB 数据库，字符集 `utf8mb4`。当前项目的目标库名为 `huawei`。使用开启 TLS 的 RDS 端点和其 CA，服务会在认证前要求 TLS，并校验证书及主机名。Unix socket 可用于本机集成测试。
+需要 MySQL 8.0 或更新版本的 InnoDB 数据库，字符集 `utf8mb4`。当前项目的目标库名为 `huawei`。服务默认在认证前要求 TLS，并校验证书及主机名。同一受控 VPC 的 MySQL 内网连接可显式配置 `HH_DB_TLS=disabled`。Unix socket 可用于本机集成测试。
 
 | 环境变量 | 示例或用途 |
 | --- | --- |
-| `HH_DB_HOST` | 开启 TLS 的 MySQL 连接地址 |
+| `HH_DB_HOST` | MySQL 连接地址，优先使用 VPC 内网地址 |
 | `HH_DB_PORT` | `3306` |
 | `HH_DB_NAME` | `huawei` |
 | `HH_DB_USER` | 数据库账号，例如 `huawei` |
 | `HH_DB_PASSWORD_FILE` | 只读挂载的数据库密码文件 |
-| `HH_DB_CA_FILE` | RDS CA 证书路径，未设置时使用系统 CA |
+| `HH_DB_TLS` | 默认 `required`。同一受控 VPC 的内网地址可设为 `disabled`，等效于 JDBC 的 `useSSL=false` |
+| `HH_DB_CA_FILE` | TLS 模式下的 RDS CA 证书路径，未设置时使用系统 CA |
 | `HH_SESSION_KEY_FILE` | 只读挂载的 32 字节随机密钥文件，使用 64 个十六进制字符编码。所有副本和重启复用同一密钥 |
 | `HH_DB_POOL` | 每进程数据库池上限，默认 `12` |
 | `HH_TRUSTED_PROXY` | 可信 HTTPS 网关的源 IP，用于接收真实客户端 IP 和协议 |
